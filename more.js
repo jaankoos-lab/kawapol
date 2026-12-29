@@ -4,13 +4,17 @@
 
 /* ---------- mój sprzęt ---------- */
 const gear = () => db.gear ||= {own:{}, grinders:[], def:null, steam:false, flow:false};
-const anyGear = () => Object.values(gear().own).some(Boolean);
+const anyGear = () => [...GEAR, 'prismo', 'frother'].some(k => gear().own[k]);
+const anyTeaGear = () => owns('chasen') || owns('sitko');
+/* czym ubić matchę i czym spienić mleko */
+const whiskOf = () => { const l = [owns('chasen') && 'chasen', owns('frother') && 'frother'].filter(Boolean), w = opt().whisk; return !l.length || l.includes(w) ? w || 'chasen' : l[0]; };
+const frothOf = () => { const f = milkFroths(), w = opt().froth; return f.length ? f.includes(w) ? w : f[0] : w || 'frother'; };
 const owns = k => !!gear().own[k];
 const milkBases = () => Object.keys(BASES).filter(owns);
 const milkFroths = () => [owns('espresso') && gear().steam && 'steam', owns('frother') && 'frother'].filter(Boolean);
 /* czego brakuje do metody; pusty tekst = można parzyć */
 function missing(m) {
-  if (!anyGear()) return '';
+  if (!anyGear() || m === 'tea') return '';
   if (m !== 'milk') return owns(m) ? '' : T('Nie masz na liście sprzętu', 'Not in your equipment');
   const b = milkBases().length, f = milkFroths().length;
   return b && f ? '' : !b ? T('Potrzebny ekspres, kawiarka lub AeroPress', 'Needs an espresso machine, moka pot or AeroPress') : T('Potrzebna dysza pary lub spieniacz', 'Needs a steam wand or a frother');
@@ -22,12 +26,13 @@ const opt = () => db.opt ||= {filter:'white', filterName:'', cap:'std', base:nul
 
 const chk = (k, v, n, on, sub) => `<label class="ck ${sub ? 'sub2' : ''}"><input type="checkbox" data-gear="${k}" value="${v}" ${on ? 'checked' : ''}><span>${n}</span></label>`;
 function gearView() {
-  const g = gear(), own = k => chk('own', k, tr(METHODS[k] || {frother:FROTHS.frother}[k]), g.own[k]);
+  const g = gear(), own = k => chk('own', k, tr(k === 'espresso' ? BASES.espresso : METHODS[k] || {...TEA_GEAR, frother:FROTHS.frother}[k]), g.own[k]);
   return head(T('Mój sprzęt', 'My equipment'), T('Na tej podstawie układam menu i przepisy', 'Used to order the menu and adapt recipes'), {seed:71}) + `<div class="wrap">
   <h2>${T('Do parzenia', 'For brewing')}</h2><div class="card cks">${GEAR.map(k => own(k)
     + (k === 'aeropress' && g.own.aeropress ? chk('own', 'prismo', T('Nakładka Fellow Prismo', 'Fellow Prismo attachment'), g.own.prismo, 1) : '')
     + (k === 'espresso' && g.own.espresso ? chk('steam', '1', T('Ma dyszę do spieniania mleka', 'Has a steam wand'), g.steam, 1) + chk('flow', '1', T('Ma dźwignię albo regulację ciśnienia lub przepływu', 'Has a lever or pressure/flow control'), g.flow, 1) : '')).join('')}</div>
   <h2>${T('Do mleka', 'For milk')}</h2><div class="card cks">${own('frother')}</div>
+  <h2>${T('Do herbaty', 'For tea')}</h2><div class="card cks">${Object.keys(TEA_GEAR).map(own).join('')}</div>
   <h2>${T('Młynki', 'Grinders')}</h2><div class="card fields">${g.grinders.map((x, i) => `<div class="gr"><input class="i" data-grinder="${i}" value="${esc(x.name)}" placeholder="${T('np. Comandante C40', 'e.g. Comandante C40')}" aria-label="${T('Nazwa młynka', 'Grinder name')}" autocomplete="off"><button class="ib" data-a="rmgrinder" data-i="${i}" aria-label="${T('Usuń młynek', 'Remove grinder')}">${ic('x')}</button></div>`).join('')}
     <button class="add" data-a="addgrinder">${ic('plus')}${T('Dodaj młynek', 'Add grinder')}</button>
     ${g.grinders.length > 1 ? `<label class="f"><span>${T('Domyślny młynek', 'Default grinder')}</span><select class="i" data-gsel="def">${grinders().map(x => `<option value="${x.id}" ${x.name === defGrinder() ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>
@@ -49,6 +54,7 @@ function pickMilk() {
   return {base, froth:f.length ? (f.includes(o.froth) ? o.froth : f[0]) : o.froth || (base === 'espresso' ? 'steam' : 'frother')};
 }
 function variant(r) {
+  if (r.tea === 'matcha') return matchaRec(r);
   if (r.m === 'milk') return milkRec(r);
   if (r.m === 'v60' || r.m === 'switch') {
     const t = {meteor:['Filtry Meteor przepuszczają wodę znacznie szybciej. Zmiel trochę drobniej, żeby czas się zgadzał.','Meteor filters flow much faster. Grind a little finer to keep the time.'], misarashi:['Niebielony filtr przelej wrzątkiem dokładniej, żeby nie oddał smaku papieru.','Rinse the unbleached filter more thoroughly to avoid a papery taste.']}[opt().filter];
@@ -62,27 +68,36 @@ function variant(r) {
   }
   return r;
 }
+/* podgrzewanie i spienianie mleka: wspólne dla kaw mlecznych i matcha latte */
+function frothing(D, vol, froth) {
+  const grow = [`Mleko ma urosnąć ${D.grow[0]}`, `The milk should grow ${D.grow[1]}`];
+  const heat = [{x:[`Podgrzej w rondelku {m:${vol}} mleka do ok. {t:60}. Nie gotuj`, `Heat {m:${vol}} of milk in a pan to about {t:60}. Do not boil`], sc:'heat'}];
+  const foam = froth === 'steam' ? [
+    {x:['Przedmuchaj dyszę, zanurz jej końcówkę tuż pod powierzchnię mleka i włącz parę', 'Purge the steam wand, put its tip just under the milk surface and turn on the steam'], sc:'jugin'},
+    {x:[`Trzymaj końcówkę dyszy tuż pod powierzchnią. ${grow[0]}`, `Keep the steam wand tip just under the surface. ${grow[1]}`], sec:D.air[0], sc:'jugair'},
+    {x:['Zanurz końcówkę dyszy głębiej, ustaw wir i grzej do ok. {t:60}', 'Lower the steam wand tip, make a whirlpool and heat to about {t:60}'], sc:'jugdeep'},
+    {x:['Zakręć parę, wytrzyj i przedmuchaj dyszę. Stuknij dzbankiem i zakręć mlekiem', 'Steam off, wipe and purge the wand. Tap the jug and swirl the milk'], sc:'jugswirl'}
+  ] : [
+    {x:['Przelej gorące mleko z rondelka do wysokiego naczynia', 'Pour the hot milk from the pan into a tall container'], sc:'transfer'},
+    {x:['Zanurz końcówkę spieniacza tuż pod powierzchnię mleka i włącz go', 'Dip the frother whisk just under the milk surface and switch it on'], sc:'frin'},
+    {x:[`Trzymaj końcówkę spieniacza tuż pod powierzchnią. ${grow[0]}`, `Keep the frother whisk just under the surface. ${grow[1]}`], sec:D.air[1], sc:'frair'},
+    {x:['Zanurz końcówkę spieniacza głębiej i mieszaj, aż piana się wygładzi', 'Lower the frother whisk and mix until the foam is smooth'], sec:10, sc:'frdeep'},
+    {x:['Wyłącz spieniacz, zanim go wyjmiesz. Stuknij naczyniem i zakręć mlekiem', 'Switch the frother off before lifting it out. Tap the container and swirl the milk'], sc:'frswirl'}
+  ];
+  return {heat:froth === 'frother' ? heat : [], foam};
+}
 /* cappuccino i spółka: baza kawowa + spienianie + łączenie, w kolejności zależnej od sprzętu */
 function milkRec(r) {
   const D = DRINKS[r.drink], {base, froth} = pickMilk(), B = MILK_BASE[base], vol = Math.max(D.milk, D.min || 0);
   const cap = ownCap(), capT = CAP_PREP[cap] || ['Załóż sitko z mokrym filtrem i ustaw AeroPress na kubku', 'Fit the cap with a wet filter and set the AeroPress on a mug'];
-  const grow = [`Mleko ma urosnąć ${D.grow[0]}`, `The milk should grow ${D.grow[1]}`];
-  const heat = {x:[`Podgrzej {m:${vol}} mleka do ok. {t:60}. Nie gotuj`, `Heat {m:${vol}} of milk to about {t:60}. Do not boil`]};
-  const foam = froth === 'steam' ? [
-    {x:['Przedmuchaj dyszę, zanurz jej końcówkę tuż pod powierzchnię mleka i włącz parę', 'Purge the steam wand, put its tip just under the milk surface and turn on the steam']},
-    {x:[`Trzymaj końcówkę dyszy tuż pod powierzchnią. ${grow[0]}`, `Keep the steam wand tip just under the surface. ${grow[1]}`], sec:D.air[0]},
-    {x:['Zanurz końcówkę dyszy głębiej, ustaw wir i grzej do ok. {t:60}', 'Lower the steam wand tip, make a whirlpool and heat to about {t:60}']},
-    {x:['Zakręć parę, wytrzyj i przedmuchaj dyszę. Stuknij dzbankiem i zakręć mlekiem', 'Steam off, wipe and purge the wand. Tap the jug and swirl the milk']}
-  ] : [
-    {x:['Zanurz końcówkę spieniacza tuż pod powierzchnię mleka i włącz go', 'Dip the frother whisk just under the milk surface and switch it on']},
-    {x:[`Trzymaj końcówkę spieniacza tuż pod powierzchnią. ${grow[0]}`, `Keep the frother whisk just under the surface. ${grow[1]}`], sec:D.air[1]},
-    {x:['Zanurz końcówkę spieniacza głębiej i mieszaj, aż piana się wygładzi', 'Lower the frother whisk and mix until the foam is smooth'], sec:10},
-    {x:['Wyłącz spieniacz, zanim go wyjmiesz. Stuknij naczyniem i zakręć mlekiem', 'Switch the frother off before lifting it out. Tap the container and swirl the milk']}
-  ];
-  const coffee = [...B.s], pre = froth === 'frother' ? [heat] : [];
-  if (D.choc) coffee.push({x:['Rozpuść {c:20} czekolady w gorącej kawie', 'Melt {c:20} of chocolate into the hot coffee']});
-  const end = {x:D.end, ly:'all'};
-  const s = D.milkFirst ? [...pre, ...foam, {x:D.mid, ly:'mf'}, ...coffee, end] : [...pre, ...coffee, ...foam, end];
+  const {heat:heatS, foam} = frothing(D, vol, froth);
+  // przy szklance z mlekiem kawa czeka w małym dzbanuszku, a nie w filiżance
+  const jugged = p => D.milkFirst ? [p[0].replace(/do filiżanki/, 'do małego dzbanuszka'), p[1].replace(/into the cup/, 'into a small jug')] : p;
+  const coffee = B.s.map(x => ({...x, x:jugged(x.x)}));
+  if (D.choc) coffee.push({x:['Wrzuć {c:20} czekolady do gorącej kawy w filiżance i zamieszaj, aż się rozpuści', 'Add {c:20} of chocolate to the hot coffee in the cup and stir until it melts'], sc:'choc'});
+  const end = {x:D.end, ly:'all', sc:D.milkFirst ? 'coffeein' : r.drink === 'macchiato' ? 'dollop' : 'combine'};
+  // kawiarka parzy długo, więc mleko podgrzewa się dopiero po niej, żeby nie wystygło
+  const s = D.milkFirst ? [...heatS, ...foam, {x:D.mid, ly:'mf', sc:'intoglass'}, ...coffee, end] : base === 'moka' ? [...coffee, ...heatS, ...foam, end] : [...heatS, ...coffee, ...foam, end];
   const prep = [[froth === 'steam' ? `Nalej {m:${vol}} zimnego mleka do zimnego dzbanka` : `Odmierz {m:${vol}} zimnego mleka i przygotuj wysokie naczynie`, froth === 'steam' ? `Pour {m:${vol}} of cold milk into a cold jug` : `Measure {m:${vol}} of cold milk and get a tall container`], ...B.prep.map(x => x || capT)];
   const tips = [];
   if (vol > D.milk) tips.push([`Tak małej ilości mleka nie da się dobrze spienić, dlatego robisz {m:${vol}}, a do kawy trafia {m:${D.milk}}.`, `Such a small amount cannot be frothed well, so you make {m:${vol}} and use {m:${D.milk}}.`]);
@@ -103,9 +118,15 @@ function optBox(r) {
     if (b.length !== 1) h.push(sel('base', T('Kawa z', 'Coffee from'), pairs(BASES, b.length ? b : undefined), p.base));
     if (f.length !== 1) h.push(sel('froth', T('Spienianie', 'Frothing'), pairs(FROTHS, f.length ? f : undefined), p.froth));
   }
-  if (grinders().length) h.push(sel('grinder', T('Młynek', 'Grinder'), grinders().map(g => [g.name, g.name]), curGrinder()));
+  if (r.tea === 'matcha') {
+    const w = [owns('chasen') && 'chasen', owns('frother') && 'frother'].filter(Boolean), f = milkFroths();
+    if (w.length !== 1) h.push(sel('whisk', T('Czym ubijasz matchę', 'What you whisk with'), pairs(WHISKS), whiskOf()));
+    if (r.id === 'tea-matchalatte' && f.length !== 1) h.push(sel('froth', T('Spienianie mleka', 'Frothing the milk'), pairs(FROTHS, f.length ? f : undefined), frothOf()));
+  }
+  if (grinders().length && !r.tea) h.push(sel('grinder', T('Młynek', 'Grinder'), grinders().map(g => [g.name, g.name]), curGrinder()));
+  h.push(brewFields(r));
   if (r.need === 'flow' && !gear().flow) h.push(`<p class="hint">${T('Potrzebny jest ekspres z dźwignią albo regulacją ciśnienia lub przepływu.', 'Needs a machine with a lever or pressure/flow control.')}</p>`);
-  return h.length ? `<div class="card fields" style="margin-top:12px">${h.join('')}</div>` : '';
+  return h.some(Boolean) ? `<div class="card fields" style="margin-top:12px">${h.join('')}</div>` : '';
 }
 const curGrinder = () => grinders().some(g => g.name === opt().grinder) ? opt().grinder : defGrinder();
 function setOpt(k, v) {
@@ -120,6 +141,8 @@ function setupOf(r) {
   if (r.m === 'aeropress') x.cap = ownCap();
   if (r.m === 'milk' && !r.own) { Object.assign(x, pickMilk()); x.drink = r.drink; }
   if (grinders().length) x.grinder = curGrinder();
+  if (opt().water && waterList().some(w => w.name === opt().water)) x.waterName = opt().water;
+  const gm = grFind(r).own; if (gm) x.grind = gm.v;
   return x;
 }
 
@@ -151,14 +174,6 @@ function layerCup(ly, show = 99, cls = '') {
   const cup = 'M12 6h76l-7 88a11 11 0 0 1-11 10H30a11 11 0 0 1-11-10z', id = 'lc' + (layerCup.n = (layerCup.n || 0) + 1);
   return `<svg class="${cls}" viewBox="0 0 100 110" aria-hidden="true"><defs><clipPath id="${id}"><path d="${cup}"/></clipPath></defs><path d="${cup}" fill="#ecdfcd"/><g clip-path="url(#${id})">${o.join('')}</g><path d="${cup}" fill="none" stroke="#d3b896" stroke-width="2.5"/></svg>`;
 }
-/* szklanka w przepisach mlecznych: warstwy pojawiają się po zakończeniu etapu */
-function milkGlass() {
-  const ly = DRINKS[brew.r.drink]?.ly; if (!ly) return glassStd();
-  const done = brew.done ? brew.r.s : brew.r.s.slice(0, Math.max(0, brew.i) + 1), has = k => done.some(s => s.ly === k);
-  let v = has('all') ? ly : ly.filter(([k]) => 'ec'.includes(k) ? has('e') : has('mf'));
-  if (!has('all') && has('mf')) v = ly.filter(([k]) => k !== 'e');
-  return layerCup(v, 99, 'lg');
-}
 const cupsBlock = b => `<div class="stack" style="margin-bottom:14px">${b[1].map(([ly, n, size, tx, link]) => { const L = link && link.split(':')[1]; return `<${L ? `button data-a="go" data-v="recipe" data-id="${L}"` : 'div'} class="card"><div class="row">${layerCup(ly, 99, 'dc')}<div class="grow"><div class="ttl">${tr(n)} <small class="sub num">${tr(size)}</small></div><div class="sub">${tr(tx)}</div></div>${L ? chev() : ''}</div></${L ? 'button' : 'div'}>`; }).join('')}</div>`;
 
 /* ---------- własne przepisy ----------
@@ -169,7 +184,7 @@ function own2rec(o) {
   const dash = ['–', '–'];
   return {id:o.id, own:true, m:o.m, drink:o.drink, name:[esc(o.name), esc(o.name)], raw:o.name, by:T('Własny', 'My recipe'), c:o.c, w:o.w, milk:o.milk || null, out:o.m === 'espresso' || !!o.out, temp:o.temp || null, tempText:dash, grind:o.gl != null || o.grind ? own2grind(o) : dash, gl:o.gl ?? null, about:['', ''],
     prep:lines(o.prep).map(x => uText(x, o)), tips:lines(o.notes).map(x => uText(x, o)),
-    s:o.s.map(x => ({x:uText(x.x, o, x.to), sec:x.auto && x.sec || undefined, goal:!x.auto && x.sec || undefined, to:x.to || undefined, ly:x.ly}))};
+    s:o.s.map(x => ({x:uText(x.x, o, x.to), sec:x.auto && x.sec || undefined, goal:!x.auto && x.sec || undefined, to:x.to || undefined, ly:x.ly, sc:x.sc || undefined}))};
 }
 const own2grind = o => { const u = o.grind ? uText(o.grind, o) : null, g = o.gl != null ? GRINDS[o.gl].n : null; return [0, 1].map(i => [g && g[i], u && u[i]].filter(Boolean).join(', ')); };
 const tok = () => ({a:T('[ilość]', '[amount]'), c:T('[kawa]', '[coffee]'), w:T('[woda]', '[water]'), m:T('[mleko]', '[milk]')});
@@ -179,7 +194,7 @@ function copyRec(id) {
   const k0 = baseId(id), r = rec(id), t = tok(), pl = db.set.lang === 'en' ? 1 : 0;
   const conv = (p, to) => untag(fmtText(p[pl].replace(/\{([cwm]):([\d.]+)\}/g, (m, k, v) => k === 'w' && to && +v === to ? t.a : k === 'c' && +v === r.c ? t.c : k === 'w' && +v === r.w ? t.w : k === 'm' && +v === r.milk ? t.m : m)));
   db.rdraft = {id:'u' + uid(), m:r.m, drink:r.drink, out:r.out, name:untag(r.own ? r.raw : tr(r.name)) + T(' (moja wersja)', ' (my version)'), c:r.c, w:r.w, milk:r.milk || null, temp:r.temp || null, gl:Number.isInteger(grindLevel(r)) ? grindLevel(r) : null, grind:r.own ? (ownRec(k0) || {}).grind || '' : Number.isInteger(grindLevel(r)) ? '' : conv(r.grind), prep:r.prep.map(p => conv(p)).join('\n'), notes:r.tips.map(p => conv(p)).join('\n'),
-    s:r.s.map(x => ({x:conv(x.x, x.to), to:x.to || null, sec:x.sec || goalEnd(x) || null, auto:!!x.sec, ly:x.ly}))};
+    s:r.s.map(x => ({x:conv(x.x, x.to), to:x.to || null, sec:x.sec || goalEnd(x) || null, auto:!!x.sec, ly:x.ly, sc:x.sc}))};
   save(); go('recedit');
 }
 const secIn = v => { v = String(v || '').trim(); if (!v) return null; const m = v.match(/^(\d+):(\d{1,2})$/); const n = m ? +m[1] * 60 + +m[2] : Math.round(dec(v) || 0); return n > 0 ? n : null; };
@@ -199,7 +214,8 @@ function receditView() {
   <div class="stack" style="margin-top:12px">${d.s.map((s, i) => `<div class="card fields"><div class="row" style="gap:4px"><span class="let">${i + 1}</span><span class="grow"></span><button class="ib" data-a="rsmove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${T('W górę', 'Move up')}">${ic('asc')}</button><button class="ib" data-a="rsmove" data-i="${i}" data-d="1" ${i < d.s.length - 1 ? '' : 'disabled'} aria-label="${T('W dół', 'Move down')}">${ic('desc')}</button><button class="ib" data-a="rsdel" data-i="${i}" aria-label="${T('Usuń etap', 'Delete step')}">${ic('x')}</button></div>
     <label class="f"><span>${T('Co zrobić', 'What to do')}</span><textarea class="i" rows="2" data-rs="x" data-i="${i}">${esc(s.x)}</textarea></label>
     <div class="g2"><label class="f"><span>${out ? T('Zatrzymaj przy, g', 'Stop at, g') : T('Dolej do, g', 'Pour to, g')}</span><input class="i num" inputmode="decimal" data-rs="to" data-i="${i}" value="${num(s.to)}" placeholder="–"></label><label class="f"><span>${s.auto ? T('Czas', 'Time') : T('Czas docelowy', 'Target time')}</span><input class="i num" data-rs="sec" data-i="${i}" value="${s.sec ? mmss(s.sec) : ''}" placeholder="0:30"></label></div>
-    <div class="f"><span>${T('Następny etap', 'Next step')}</span><div class="seg"><button data-a="rsauto" data-i="${i}" data-v="1" aria-pressed="${!!s.auto}">${T('Sam, po czasie', 'Automatic')}</button><button data-a="rsauto" data-i="${i}" data-v="" aria-pressed="${!s.auto}">${T('Po kliknięciu', 'When I tap')}</button></div></div></div>`).join('')}</div>
+    <div class="f"><span>${T('Następny etap', 'Next step')}</span><div class="seg"><button data-a="rsauto" data-i="${i}" data-v="1" aria-pressed="${!!s.auto}">${T('Sam, po czasie', 'Automatic')}</button><button data-a="rsauto" data-i="${i}" data-v="" aria-pressed="${!s.auto}">${T('Po kliknięciu', 'When I tap')}</button></div></div>
+    ${Object.keys(SCENES[d.m] || {}).length ? `<label class="f"><span>${T('Rysunek przy etapie', 'Picture for this step')}</span><select class="i" data-rs="sc" data-i="${i}"><option value="">${T('Dobierz sam', 'Choose for me')}</option>${pairs(SCENES[d.m]).map(([k, n]) => `<option value="${k}" ${s.sc === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>`).join('')}</div>
   <div class="pick" style="margin-top:12px">${[['pour', out ? T('Kawa', 'Coffee') : T('Dolewka', 'Pour')], ['wait', T('Czekanie', 'Wait')], ['other', T('Inny etap', 'Other step')]].map(([k, n]) => `<button class="lt" data-a="rsadd" data-v="${k}">+ ${n}</button>`).join('')}</div>
   <h2>${T('Notatki', 'Notes')}</h2><textarea class="i" rows="3" data-rk="notes" aria-label="${T('Notatki', 'Notes')}">${esc(d.notes)}</textarea>
   <p class="err" id="err" role="alert" style="margin-top:14px"></p>
@@ -226,21 +242,21 @@ const PH = {
   mem:{}, dbp:null,
   idb() { return PH.dbp ||= new Promise((ok, no) => { const r = indexedDB.open('kawapol', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
   async tx(mode, f) { try { const d = await PH.idb(); return await new Promise((ok, no) => { const t = d.transaction('p', mode), q = f(t.objectStore('p')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); } catch (e) { return null; } },
-  async init() { if (native) return; const k = await PH.tx('readonly', s => s.getAllKeys()), v = await PH.tx('readonly', s => s.getAll()); if (k && k.length) { k.forEach((x, i) => PH.mem[x] = v[i]); if (['home', 'ranking', 'entry'].includes(cur().v)) render(); } },
+  async init() { if (native) return; const k = await PH.tx('readonly', s => s.getAllKeys()), v = await PH.tx('readonly', s => s.getAll()); if (k && k.length) { k.forEach((x, i) => PH.mem[x] = v[i]); if (['home', 'ranking', 'entry', 'shelf', 'bag'].includes(cur().v)) render(); } },
   url(id, th) { const k = id + (th ? '_t' : ''); return native ? 'https://photos.kawapol.invalid/' + k + '.jpg' : PH.mem[k] || PH.mem[id] || ''; },
   put(k, b64) { if (native) return native.savePhoto(k, b64); PH.mem[k] = 'data:image/jpeg;base64,' + b64; PH.tx('readwrite', s => s.put(PH.mem[k], k)); return true; },
-  used() { const u = new Set(); [...db.entries, ...(db.draft ? db.draft.coffees : [])].forEach(e => { if (e.photo) { u.add(e.photo); u.add(e.photo + '_t'); } }); return u; },
+  used() { const u = new Set(); [...db.entries, ...(db.draft ? [...db.draft.coffees, ...(db.draft.blind ? db.draft.blind.list : [])] : []), ...db.shelf, ...(db.bdraft ? [db.bdraft] : [])].forEach(e => { if (e.photo) { u.add(e.photo); u.add(e.photo + '_t'); } }); return u; },
   /* usuwa pliki, do których nie prowadzi żadna ocena ani szkic */
   gc() { const u = PH.used(); if (native) return native.keepPhotos(JSON.stringify([...u])); Object.keys(PH.mem).filter(k => !u.has(k)).forEach(k => { delete PH.mem[k]; PH.tx('readwrite', s => s.delete(k)); }); }
 };
 const shrink = (img, max) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82).split(',')[1]; };
 async function addPhoto(file, i) {
-  const c = db.draft && db.draft.coffees[i], u = URL.createObjectURL(file); if (!c) return;
+  const c = i === 'bag' ? db.bdraft : db.draft && db.draft.coffees[i], u = URL.createObjectURL(file); if (!c) return;
   try {
     const img = new Image(); img.src = u; await img.decode();
     const id = 'p' + uid();
     if (!PH.put(id, shrink(img, 1400)) || !PH.put(id + '_t', shrink(img, 220))) throw 0;
-    c.photo = id; save(); if (cur().v === 'form') { openC = i; rerenderForm(); }
+    c.photo = id; save(); if (i === 'bag') keepRender(); else if (cur().v === 'form') { openC = i; rerenderForm(); }
   } catch (e) { toast(T('Nie udało się dodać zdjęcia', 'Could not add the photo')); }
   URL.revokeObjectURL(u);
 }
@@ -291,7 +307,7 @@ const ACT2 = {
   copyrec(d) { const f = () => copyRec(d.id); db.rdraft ? confirmBox(T('Masz niedokończony przepis', 'You have an unfinished recipe'), T('Kopiując ten, stracisz szkic.', 'Copying this one discards the draft.'), T('Kopiuj', 'Copy'), f) : f(); },
   editrec(d) { const f = () => { db.rdraft = JSON.parse(JSON.stringify(ownRec(baseId(d.id)))); save(); go('recedit'); }; db.rdraft && db.rdraft.id !== baseId(d.id) ? confirmBox(T('Masz niedokończony przepis', 'You have an unfinished recipe'), T('Edytując ten, stracisz szkic.', 'Editing this one discards the draft.'), T('Edytuj', 'Edit'), f) : f(); },
   delrec(d) { confirmBox(T('Usunąć ten przepis?', 'Delete this recipe?'), T('Oceny kaw zostaną bez zmian.', 'Your coffee ratings stay unchanged.'), T('Usuń', 'Delete'), () => { db.recipes = db.recipes.filter(r => r.id !== d.id); delete db.doses[d.id]; save(); pop(); toast(T('Usunięto', 'Deleted')); }); },
-  rsadd(d) { const t = tok(), s = db.rdraft.s, out = ['espresso', 'milk'].includes(db.rdraft.m); s.push(d.v === 'pour' ? {x:out ? T('Zaparz i zatrzymaj przy ', 'Brew and stop at ') + t.a : T('Dolej do ', 'Pour to ') + t.a, to:null, sec:out ? 28 : 10, auto:!out} : d.v === 'wait' ? {x:T('Poczekaj', 'Wait'), to:null, sec:30, auto:true} : {x:'', to:null, sec:null, auto:false}); keepRender(); },
+  rsadd(d) { const t = tok(), s = db.rdraft.s, out = ['espresso', 'milk'].includes(db.rdraft.m); s.push(d.v === 'pour' ? {x:out ? T('Zaparz i zatrzymaj przy ', 'Brew and stop at ') + t.a : T('Dolej wody, aż waga pokaże ', 'Pour water until the scale shows ') + t.a, to:null, sec:out ? 28 : 10, auto:!out} : d.v === 'wait' ? {x:T('Poczekaj', 'Wait'), to:null, sec:30, auto:true} : {x:'', to:null, sec:null, auto:false}); keepRender(); },
   rsmove(d) { const s = db.rdraft.s, i = +d.i, j = i + +d.d; [s[i], s[j]] = [s[j], s[i]]; keepRender(); },
   rsdel(d) { db.rdraft.s.splice(+d.i, 1); keepRender(); },
   rsauto(d) { db.rdraft.s[+d.i].auto = !!d.v; keepRender(); },
@@ -302,13 +318,13 @@ const ACT2 = {
     if (!save()) { db.rdraft = d; db.recipes.shift(); $('#err').textContent = T('Nie udało się zapisać. Sprawdź wolne miejsce w telefonie.', 'Could not save. Check free space on your phone.'); return; }
     stack = [{v:'home'}, {v:'methods'}, {v:'method', id:d.m}, {v:'recipe', id:d.id}]; render(); scrollTo(0, 0); toast(T('Zapisano', 'Saved'));
   },
-  rmphoto(d) { delete db.draft.coffees[+d.c].photo; openC = +d.c; save(); rerenderForm(); },
+  rmphoto(d) { if (d.c === 'bag') { delete db.bdraft.photo; return keepRender(); } delete db.draft.coffees[+d.c].photo; openC = +d.c; save(); rerenderForm(); },
   zoom(d) { layerFrom = document.activeElement; $('#layer').innerHTML = `<div class="ov zoom" data-a="close" role="dialog" aria-modal="true" aria-label="${T('Zdjęcie', 'Photo')}"><img src="${PH.url(d.id)}" alt=""></div>`; document.body.style.overflow = 'hidden'; }
 };
 document.addEventListener('input', e => {
   const t = e.target, D = t.dataset;
   if (D.rk && t.tagName !== 'SELECT') { const d = db.rdraft; d[D.rk] = ['c', 'w', 'temp', 'milk'].includes(D.rk) ? dec(t.value) : t.value; $('#err').textContent = ''; }
-  else if (D.rs) { db.rdraft.s[+D.i][D.rs] = D.rs === 'x' ? t.value : D.rs === 'sec' ? secIn(t.value) : dec(t.value); $('#err').textContent = ''; }
+  else if (D.rs) { db.rdraft.s[+D.i][D.rs] = D.rs === 'x' ? t.value : D.rs === 'sc' ? t.value || undefined : D.rs === 'sec' ? secIn(t.value) : dec(t.value); $('#err').textContent = ''; }
   else if (D.grinder) gear().grinders[+D.grinder].name = t.value.slice(0, 60);
   else if (D.optt) opt()[D.optt] = t.value.slice(0, 60);
   else return;
@@ -316,7 +332,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, D = t.dataset;
-  if (D.photo) { if (t.files[0]) addPhoto(t.files[0], +D.photo); t.value = ''; }
+  if (D.photo) { if (t.files[0]) addPhoto(t.files[0], D.photo === 'bag' ? 'bag' : +D.photo); t.value = ''; }
   else if (D.gear) { const g = gear(); D.gear === 'own' ? g.own[t.value] = t.checked : g[D.gear] = t.checked; keepRender(); }
   else if (D.gsel) { gear().def = t.value; save(); }
   else if (D.opt) setOpt(D.opt, t.value);

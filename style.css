@@ -227,16 +227,48 @@ td,th{padding:10px 10px 10px 0;border-bottom:1px solid var(--latte);vertical-ali
   #nav:before{content:"KAWAPOL";font:400 21px/1 Corben,serif;letter-spacing:.08em;padding:4px 12px 26px;color:var(--espresso)}
   #nav button{flex:none;flex-direction:row;gap:12px;font-size:16px;padding:8px 10px;border-radius:14px} #nav button:hover{background:var(--milk)} #nav [aria-current]{background:var(--latte)!important} #nav [aria-current] i{background:none} #nav i{width:28px}
   .nonav #app{padding-left:0}
-  .top{padding-left:40px;padding-right:40px} .word{visibility:hidden} .top h1,.top p,.top .bar{max-width:1000px}
-  .wrap{padding:0 40px;max-width:1080px} .art,.fields.wrap,.nonav .wrap{max-width:800px} .nonav .wrap{margin:0 auto}
-  .nonav .top .bar,.nonav .top h1,.nonav .top p{max-width:720px;margin-left:auto;margin-right:auto}
+  .top{padding-left:40px;padding-right:40px} .word{visibility:hidden}
+  .wrap{padding:0 40px} .art,.fields.wrap,.wrap.narrow{max-width:800px;margin:0 auto} .nonav .wrap:not(.two){max-width:800px;margin:0 auto}
+  body:is([data-v=recedit],[data-v=bagedit],[data-v=article],[data-v=settings],[data-v=blind]) :is(.top h1,.top p),body:is([data-v=recedit],[data-v=bagedit]) .top .bar{max-width:720px;margin-left:auto;margin-right:auto}
   .scroller{flex-wrap:wrap;overflow:visible;margin:0;padding:0} .meth{width:120px}
-  .wrap.stack:has(>button.card:nth-of-type(3)),#rl{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch} .wrap.stack:has(>button.card:nth-of-type(3))>*+*,#rl>*+*{margin-top:0} .wrap.stack:has(>button.card:nth-of-type(3))>:not(.card){grid-column:1/-1}
+  .cards,body:is([data-v=method],[data-v=rate]) .wrap.stack{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(330px,23%),1fr));gap:14px;align-items:stretch} body:is([data-v=method],[data-v=rate]) .wrap.stack>*+*{margin-top:0} body:is([data-v=method],[data-v=rate]) .wrap.stack>:not(button.card){grid-column:1/-1} body[data-v=method] .wrap.stack>.btn{justify-self:start;width:auto;min-width:300px}
   button.card,button.tile,.meth{transition:background .15s} button.card:hover,.meth:hover{background:#fff}
-  .sticky{max-width:1080px;padding-left:40px;padding-right:40px} .sticky[style]{bottom:0!important} .sticky .btn{max-width:420px} .sheet .sticky .btn{max-width:none}
+  .sticky{padding-left:40px;padding-right:40px} .sticky[style]{bottom:0!important} .sticky .btn{max-width:420px} .sheet .sticky .btn{max-width:none}
   .brew{max-width:620px;margin:0 auto}
   .ov{align-items:center} .sheet{border-radius:24px;max-width:560px} .phb img{max-height:340px;object-fit:contain} .phb.big2 img{max-height:420px}
   #toast{bottom:36px}
 }
 .brew{min-height:100dvh} #left:empty{display:none} .ctl{position:sticky;bottom:calc(10px + var(--bb));z-index:2} .ctl .ib{background:var(--milk)}
 @media(max-height:760px){.now{min-height:112px} .next{min-height:0;margin:4px 0 10px} .clock{font-size:50px} .glass,.glass svg{min-height:130px}}
+
+/* 1.7 */
+.lv{transition:transform .25s linear} .scn{width:auto} .scn .sc{font:750 9px Figtree;fill:var(--espresso)} .scn .sm{font:600 9.500px Figtree;fill:var(--soft)}
+.fl{stroke-dasharray:7 9;animation:fl .55s linear infinite} @keyframes fl{to{stroke-dashoffset:-16}} .stm{animation:stm 2.4s ease-in-out infinite} @keyframes stm{0%,100%{opacity:.25}50%{opacity:1}} .fl2{animation:stm .3s linear infinite}
+
+.cards{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)} .cards>*{min-width:0}
+.tri{grid-template-columns:repeat(3,1fr)} .tri .tile{padding:14px 12px;min-height:122px} .tri .tile b{font-size:15.5px;hyphens:auto}
+.rt{margin-bottom:14px} .t-green{background:#dbe3bf} .t-white{background:#f3e6c0} .t-black{background:#ecc7a4} .t-matcha{background:#cfe0ae}
+.left-bar{height:6px;border-radius:3px;background:var(--latte);margin-top:8px;overflow:hidden} .left-bar i{display:block;height:100%;background:var(--crema)}
+.btn.fb{width:auto;flex:none;padding:8px 16px;min-height:48px} .sort input.i{flex:1;min-width:0}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px} .fgrid>*{min-width:0}
+#fc:empty{display:none} .ck.card{display:flex;padding:14px 16px;border:0}
+.bp{width:100%;max-height:150px;background:var(--milk);border-radius:12px} .wrap>.bp{background:var(--foam);border-radius:var(--r);max-height:190px;padding:10px} .bsteps{list-style:none;padding:0;margin:0}
+.cardpv canvas{display:block;width:100%;max-width:420px;height:auto;margin:0 auto 16px;border-radius:14px;box-shadow:0 3px 16px rgba(80,48,30,.16)}
+.btn:disabled{opacity:.45} .rec .cb{margin-top:14px} select.i{text-overflow:ellipsis}
+@media(max-width:359px){.tri{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){
+  .cards{grid-template-columns:repeat(auto-fill,minmax(max(330px,23%),1fr));gap:14px}
+  .wrap.narrow .cards{grid-template-columns:1fr 1fr} .tri{grid-template-columns:repeat(3,minmax(0,300px));gap:14px} .rt{max-width:340px}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start}
+  .two.rec{grid-template-columns:minmax(320px,5fr) minmax(0,7fr);grid-template-areas:"a b" "c b"} .rec .ca{grid-area:a} .rec .cb{grid-area:b;margin-top:0} .rec .cc{grid-area:c}
+  .two>.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding-bottom:24px}
+  .fgrid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))} body[data-v=ranking] .sort{max-width:640px}
+  .btns{max-width:560px} .cardpv canvas{max-width:480px}
+  body[data-v=bag] .wrap{max-width:800px} body[data-v=entry] .wrap{max-width:none;columns:2;column-gap:36px} body[data-v=entry] .wrap>*{break-inside:avoid} body[data-v=entry] .wrap>*+*{margin-top:0} body[data-v=entry] .wrap>*{margin-bottom:12px}
+  body[data-v=shelf] .btns .btn,body[data-v=shelf] .wrap>.btn{width:auto;min-width:240px}
+}
+@media(min-width:1500px){.wrap,.sticky{padding-left:56px;padding-right:56px} .top{padding-left:56px;padding-right:56px} .two.form{grid-template-columns:5fr 7fr}}
+#toast{width:max-content}
+@media(min-width:900px){.scroller{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))} .scroller .meth{width:auto} .tri{grid-template-columns:repeat(3,1fr)} body:is([data-v=gear],[data-v=bag]) .wrap{max-width:800px;margin:0 auto} body:is([data-v=gear],[data-v=bag]) :is(.top h1,.top p){max-width:720px;margin-left:auto;margin-right:auto} .form>div>h2:first-of-type{margin-top:6px}}
+.now h2.long{font-size:19.5px}
+.brew .next{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} @media(max-height:760px){.brew .now+.next{-webkit-line-clamp:1}}

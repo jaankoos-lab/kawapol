@@ -8,11 +8,11 @@ const native = window.KawapolNative || null;   // most do Androida; w przegląda
 
 /* ---------- zapis danych ---------- */
 const DEF = {lang:'pl', dose:'g', water:'g', temp:'C', cur:'zł', sound:true, vibe:true};
-let db = {v:1, set:{...DEF}, entries:[], draft:null, last:{}, doses:{}, wc:null, waters:null, gear:null, opt:null, recipes:[], rdraft:null};
+let db = {v:1, set:{...DEF}, entries:[], draft:null, last:{}, doses:{}, wc:null, waters:null, gear:null, opt:null, recipes:[], rdraft:null, shelf:[], bdraft:null, mixes:[], grinds:[]};
 function load() {
   let raw = null;
   try { raw = native ? native.load() : localStorage.getItem('kawapol'); } catch (e) {}
-  if (raw) try { const d = JSON.parse(raw); db = {...db, ...d, set:{...DEF, ...d.set}, entries:d.entries || [], last:d.last || {}, doses:d.doses || {}, recipes:d.recipes || []}; db.entries.forEach(migrate); if (db.draft) migrate(db.draft); } catch (e) {}
+  if (raw) try { const d = JSON.parse(raw); db = {...db, ...d, set:{...DEF, ...d.set}, entries:d.entries || [], last:d.last || {}, doses:d.doses || {}, recipes:d.recipes || [], shelf:d.shelf || [], mixes:d.mixes || [], grinds:d.grinds || []}; db.entries.forEach(migrate); if (db.draft) migrate(db.draft); } catch (e) {}
 }
 function save() {
   const s = JSON.stringify(db);
@@ -68,6 +68,12 @@ const P = {
   grinder:'<path d="M13 14h14v20a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2zM15 14l-1-5h12l-1 5M20 9V5h12M32 5v4M13 23h14"/>',
   cherry:'<path d="M9 27a6 6 0 1 0 12 0 6 6 0 1 0-12 0zM22 30a5.500 5.500 0 1 0 11 0 5.500 5.500 0 1 0-11 0zM16 21C17 13 21 8 27 5c1 7 1 13 0 19M27 5c-6-1-10 0-14 4 5 1 9 0 14-4"/>',
   globe:'<circle cx="20" cy="20" r="15"/><path d="M5 20h30M20 5c-9 9-9 21 0 30 9-9 9-21 0-30z"/>',
+  recglass:'<path d="M10 5h20l-3 30H13zM11 13h18M15 18h6v6h-6zM20 26h5v5h-5z"/>',
+  tea:'<path d="M6 14h23v8a11 11 0 0 1-11 11h-1A11 11 0 0 1 6 22zM29 17c7 0 7 9-.5 9M17 14V9M17 9c0-4 4-5 8-5 0 4-3 6-8 5z"/>',
+  matcha:'<path d="M5 21h30c0 9-6 14-13 14h-4C11 35 5 30 5 21zM16 4h8v7h-8zM16 11l-3 10M20 11v10M24 11l3 10"/>',
+  shelf:'<path d="M11 9h18l2 5v21H9V14zM11 9l2-4h14l2 4M9 14h22M16 22a5 4 0 1 0 8 0 5 4 0 1 0-8 0z"/>',
+  eye:'<path d="M4 20c8-13 24-13 32 0-8 13-24 13-32 0zM8 33 32 7"/>',
+  share:'<path d="M20 25V5M12 12l8-8 8 8M9 19H7v16h26V19h-2"/>',
   leaf:'<path d="M8 32C5 16 16 6 34 6c1 18-9 29-24 25M8 35c3-10 9-16 17-20M16 24v-7M22 18h-6"/>',
   other:'<path d="M7 14h22v9a10 10 0 0 1-10 10h-2A10 10 0 0 1 7 23zM29 16c7 0 7 10 0 10M13 10c-2-3 2-3 0-6M21 10c-2-3 2-3 0-6"/>',
   drop:'<path d="M20 4c7 9 11 14 11 20a11 11 0 0 1-22 0c0-6 4-11 11-20zM15 25c0 3 2 5 5 5"/>',
@@ -88,7 +94,7 @@ const ic = (n, c = '') => `<svg class="${c}" viewBox="0 0 40 40" fill="none" str
 /* piana: suma kółek w kolorze strony, a nad nią pojedyncze pęcherzyki */
 const wide = matchMedia('(min-width:900px)');
 function foam(seed, big) {
-  const w = wide.matches ? 1100 : 400;
+  const w = wide.matches ? Math.max(1100, innerWidth - 212) : 400;
   let r = seed * 9301 + 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   const h = big ? 58 : 40; let o = '', b = '';
   for (let x = -6; x < w + 12;) { const q = (big ? 9 : 7) + rnd() * (big ? 15 : 10); o += `<circle cx="${x.toFixed(1)}" cy="${(h - 4 - rnd() * 5).toFixed(1)}" r="${q.toFixed(1)}"/>`;
@@ -126,10 +132,11 @@ function head(title, sub, o = {}) {
   return `<header class="top ${o.big ? 'big' : ''}"><div class="bar">${left}${right}</div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${foam(o.seed || 3, o.big)}</header>`;
 }
 function render() {
-  const s = cur(), full = ['brew', 'form', 'recedit'].includes(s.v);
+  const s = cur(), full = ['brew', 'form', 'recedit', 'bagedit'].includes(s.v);
+  document.body.dataset.v = s.v;
   document.documentElement.lang = db.set.lang;
   document.body.classList.toggle('nonav', full);
-  const active = {method:'methods', recipe:'methods', form:'rate', entry:'ranking', article:'know', water:'home', gear:'settings', recedit:'methods'}[s.v] || s.v;
+  const active = {method:'methods', recipe:'methods', form:'rate', entry:'ranking', article:'know', water:'home', shelf:'home', bag:'home', blind:'rate', card:'ranking', gear:'settings', recedit:'methods'}[s.v] || s.v;
   $('#nav').innerHTML = TABS.map(([v, i, n]) => `<button data-a="tab" data-v="${v}" ${active === v ? 'aria-current="page"' : ''}><i>${ic(i)}</i>${tr(n)}</button>`).join('');
   $('#view').innerHTML = VIEWS[s.v](s);
   if (s.v === 'brew') tick();
@@ -163,7 +170,7 @@ function doseNote(r) {
   if (['v60', 'chemex', 'switch'].includes(r.m) && k <= .75) o.push(T('Mniejsza porcja spływa szybciej. Zmiel trochę drobniej.', 'A smaller batch drains faster. Grind a little finer.'));
   return o.join(' ');
 }
-const doseBox = r => `<div class="card dose"><div class="row"><label class="grow ttl" for="dose">${T('Ilość kawy', 'Coffee dose')} (${db.set.dose})${r.m === 'cupping' ? `<div class="sub">${T('na jedną miseczkę', 'per bowl')}</div>` : ''}</label><button class="ib" data-a="dose" data-v="-1" data-id="${r.id}" aria-label="${T('Mniej kawy', 'Less coffee')}">${ic('minus')}</button><input class="i num" id="dose" data-dose="${r.id}" inputmode="decimal" autocomplete="off" value="${nf(doseIn(doseOf(r)), 2)}"><button class="ib" data-a="dose" data-v="1" data-id="${r.id}" aria-label="${T('Więcej kawy', 'More coffee')}">${ic('plus')}</button></div><div id="dn">${doseFoot(r)}</div></div>`;
+const doseBox = r => `<div class="card dose"><div class="row"><label class="grow ttl" for="dose">${r.tea ? T('Ilość herbaty', 'Amount of tea') : T('Ilość kawy', 'Coffee dose')} (${db.set.dose})${r.m === 'cupping' ? `<div class="sub">${T('na jedną miseczkę', 'per bowl')}</div>` : ''}</label><button class="ib" data-a="dose" data-v="-1" data-id="${r.id}" aria-label="${T('Mniej', 'Less')}">${ic('minus')}</button><input class="i num" id="dose" data-dose="${r.id}" inputmode="decimal" autocomplete="off" value="${nf(doseIn(doseOf(r)), 2)}"><button class="ib" data-a="dose" data-v="1" data-id="${r.id}" aria-label="${T('Więcej', 'More')}">${ic('plus')}</button></div><div id="dn">${doseFoot(r)}</div></div>`;
 const doseFoot = r => { const n = doseNote(r), ch = doseOf(r) !== r.c; return ch ? `${n ? `<p class="sub">${n}</p>` : ''}<button class="add" data-a="doserst" data-id="${r.id}">${T('Przywróć', 'Reset to')} ${uCoffee(r.c)}</button>` : `<p class="sub">${T('Woda przelicza się w tej samej proporcji.', 'Water is adjusted in the same ratio.')}</p>`; };
 function setDose(id, g, typed) {
   const r = rec(id); g = Math.round(Math.min(200, Math.max(1, g)) * 100) / 100;
@@ -177,7 +184,10 @@ const recWater = r => uWater(r.w);
 const recMeta = r => `${uCoffee(r.c)} · ${recWater(r)}${r.milk ? ` · ${T('mleko', 'milk')} ${uMilk(r.milk)}` : ''}${recTime(r) ? ` · ${T('ok.', 'about')} ${mmss(recTime(r))}` : ''}`;
 const entryRow = (e, right, pos) => `<button class="card" data-a="go" data-v="entry" data-id="${e.id}"><div class="row">${pos ? `<span class="pos">${pos}</span>` : ''}${e.photo ? `<div class="cup ph"><img src="${PH.url(e.photo, 1)}" alt="" loading="lazy"><b class="num">${e.scores.overall ?? '–'}</b></div>` : cupBadge(e.scores.overall)}<div class="grow"><div class="ttl">${esc(coffeeName(e))}</div><div class="sub">${esc(coffeeSub(e) || tr(METHODS[e.method]))}</div></div>${right}</div></button>`;
 
+const recTabs = () => `<div class="seg rt">${[['coffee', T('Kawa', 'Coffee')], ['tea', T('Herbata', 'Tea')]].map(([k, n]) => `<button data-a="rectab" data-v="${k}" aria-pressed="${recTab === k}">${n}</button>`).join('')}</div>`;
+const recCard = r => `<button class="card" data-a="go" data-v="recipe" data-id="${r.id}"><div class="row"><div class="grow"><div class="ttl">${tr(r.name)}</div><div class="sub">${r.tea ? tr(r.about) : r.by || tr(BASE)}</div><div class="sub num" style="color:var(--ink);margin-top:8px">${recMeta(scaled(r))}</div></div>${chev()}</div></button>`;
 const VIEWS = {
+  shelf() { return shelfView(); }, bag(s) { return bagView(s); }, bagedit() { return db.bdraft ? bagEditView() : ''; }, blind() { return blindView(); }, card(s) { return cardView(s); },
   gear() { return gearView(); },
   recedit() { return db.rdraft ? receditView() : ''; },
   home() {
@@ -185,50 +195,56 @@ const VIEWS = {
     return head(T('Co dziś parzymy?', 'What are we brewing today?'), '', {big:1, seed:5}) + `<div class="wrap">
     <div class="scroller">${sortedMethods().map(m => `<button class="meth ${missing(m) ? 'off' : ''}" data-a="go" data-v="method" data-id="${m}"><span class="mi">${ic(m)}</span>${tr(METHODS[m])}</button>`).join('')}</div>
     ${installCard()}${db.draft ? draftCard() : ''}
+    <h2>${T('Moja półka', 'My shelf')}</h2><div class="cards">${bagsOn().slice(0, 2).map(bagRow).join('')}<button class="card" data-a="go" data-v="shelf"><div class="row"><span class="mi">${ic('shelf')}</span><div class="grow"><div class="ttl">${db.shelf.length ? T('Cała półka', 'Whole shelf') : T('Dodaj kawy, które masz w domu', 'Add the coffees you have at home')}</div><div class="sub">${db.shelf.length ? T(`Kaw do wypicia: ${bagsOn().length}`, `Coffees to drink: ${bagsOn().length}`) : T('Dni od palenia i ile gramów zostało', 'Days off roast and grams left')}</div></div>${chev()}</div></button></div>
     <h2>${T('Oceń kawę', 'Rate coffee')}</h2>
-    <div class="duo"><button class="tile dark" data-a="newrate" data-v="single">${ic('other')}<b>${T('Pojedyncza kawa', 'Single coffee')}</b>${bubbles('bub')}</button>
-    <button class="tile dark" data-a="newrate" data-v="cupping">${ic('cupping')}<b>Cupping</b>${bubbles('bub')}</button></div>
-    ${last.length ? `<h2>${T('Ostatnio oceniane', 'Recently rated')}</h2><div class="stack">${last.map(e => entryRow(e, `<div class="val"><small>${fDate(e.date)}</small></div>`)).join('')}</div>` : ''}
+    <div class="duo tri"><button class="tile dark" data-a="newrate" data-v="single">${ic('other')}<b>${T('Pojedyncza kawa', 'Single coffee')}</b>${bubbles('bub')}</button>
+    <button class="tile dark" data-a="newrate" data-v="cupping">${ic('cupping')}<b>Cupping</b>${bubbles('bub')}</button>
+    <button class="tile dark" data-a="blind">${ic('eye')}<b>${T('Ślepy cupping', 'Blind cupping')}</b>${bubbles('bub')}</button></div>
+    <h2>${T('Herbata', 'Tea')}</h2><div class="scroller">${RECIPES.filter(r => r.tea).map(r => `<button class="meth" data-a="go" data-v="recipe" data-id="${r.id}"><span class="mi ${'t-' + r.tea}">${ic(r.tea === 'matcha' ? r.glass ? 'recglass' : 'matcha' : 'tea')}</span>${tr(r.name)}</button>`).join('')}</div>
+    ${last.length ? `<h2>${T('Ostatnio oceniane', 'Recently rated')}</h2><div class="cards">${last.map(e => entryRow(e, `<div class="val"><small>${fDate(e.date)}</small></div>`)).join('')}</div>` : ''}
     <h2>${T('Narzędzia', 'Tools')}</h2>
-    <button class="card" data-a="go" data-v="water"><div class="row"><span class="mi">${ic('drop')}</span><div class="grow"><div class="ttl">${T('Kalkulator wody', 'Water calculator')}</div><div class="sub">${T('Kranowa, destylowana i minerały', 'Tap, distilled and minerals')}</div></div>${chev()}</div></button></div>`;
+    <div class="cards"><button class="card" data-a="go" data-v="water"><div class="row"><span class="mi">${ic('drop')}</span><div class="grow"><div class="ttl">${T('Kalkulator wody', 'Water calculator')}</div><div class="sub">${T('Kranowa, destylowana i minerały', 'Tap, distilled and minerals')}</div></div>${chev()}</div></button></div></div>`;
   },
   methods() {
-    return head(T('Przepisy', 'Recipes'), T('Wybierz sposób parzenia', 'Choose a brewing method'), {seed:9}) + `<div class="wrap stack">${sortedMethods().map(m => { const n = recsOf(m).length; return `<button class="card ${missing(m) ? 'off' : ''}" data-a="go" data-v="method" data-id="${m}"><div class="row"><span class="mi">${ic(m)}</span><div class="grow"><div class="ttl">${tr(METHODS[m])}</div><div class="sub">${missing(m) || tr(METHOD_INFO[m])}</div></div><span class="sub num" aria-label="${T('Liczba przepisów', 'Number of recipes')}: ${n}">${n}</span>${chev()}</div></button>`; }).join('')}</div>`;
+    return head(T('Przepisy', 'Recipes'), recTab === 'tea' ? T('Proporcje, temperatura i czas', 'Ratio, temperature and time') : T('Wybierz sposób parzenia', 'Choose a brewing method'), {seed:9}) + `<div class="wrap">${recTabs()}<div class="cards">${recTab === 'tea' ? recsOf('tea').map(recCard).join('') + `<button class="card" data-a="go" data-v="article" data-id="tea"><div class="row"><span class="mi">${ic('leaf')}</span><div class="grow"><div class="ttl">${T('Rodzaje herbaty', 'Types of tea')}</div><div class="sub">${T('Czym się różnią i jak je parzyć', 'How they differ and how to brew them')}</div></div>${chev()}</div></button>` : sortedMethods().map(m => { const n = recsOf(m).length; return `<button class="card ${missing(m) ? 'off' : ''}" data-a="go" data-v="method" data-id="${m}"><div class="row"><span class="mi">${ic(m)}</span><div class="grow"><div class="ttl">${tr(METHODS[m])}</div><div class="sub">${missing(m) || tr(METHOD_INFO[m])}</div></div><span class="sub num" aria-label="${T('Liczba przepisów', 'Number of recipes')}: ${n}">${n}</span>${chev()}</div></button>`; }).join('')}</div></div>`;
   },
   method(s) {
-    return head(tr(METHODS[s.id]), tr(METHOD_INFO[s.id]), {seed:12}) + `<div class="wrap stack">${missing(s.id) ? `<p class="note" style="margin:0">${missing(s.id)}. <button class="lnk" data-a="go" data-v="gear">${T('Mój sprzęt', 'My equipment')}</button></p>` : ''}${db.rdraft && db.rdraft.m === s.id ? `<button class="card" data-a="contrec"><div class="row"><div class="grow"><div class="ttl">${T('Dokończ przepis', 'Finish your recipe')}</div><div class="sub">${esc(db.rdraft.name || T('Bez nazwy', 'Untitled'))}</div></div>${chev()}</div></button>` : ''}${recsOf(s.id).map(r => `<button class="card" data-a="go" data-v="recipe" data-id="${r.id}"><div class="row"><div class="grow"><div class="ttl">${tr(r.name)}</div><div class="sub">${r.by || tr(BASE)}</div><div class="sub num" style="color:var(--ink);margin-top:8px">${recMeta(scaled(r))}</div></div>${chev()}</div></button>`).join('')}<button class="btn sec" data-a="newrec" data-v="${s.id}">${T('Dodaj własny przepis', 'Add your own recipe')}</button></div>`;
+    return head(tr(METHODS[s.id]), tr(METHOD_INFO[s.id]), {seed:12}) + `<div class="wrap stack">${missing(s.id) ? `<p class="note" style="margin:0">${missing(s.id)}. <button class="lnk" data-a="go" data-v="gear">${T('Mój sprzęt', 'My equipment')}</button></p>` : ''}${db.rdraft && db.rdraft.m === s.id ? `<button class="card" data-a="contrec"><div class="row"><div class="grow"><div class="ttl">${T('Dokończ przepis', 'Finish your recipe')}</div><div class="sub">${esc(db.rdraft.name || T('Bez nazwy', 'Untitled'))}</div></div>${chev()}</div></button>` : ''}${recsOf(s.id).map(recCard).join('')}${s.id === 'tea' ? `<button class="btn sec" data-a="go" data-v="article" data-id="tea">${T('Rodzaje herbaty', 'Types of tea')}</button>` : `<button class="btn sec" data-a="newrec" data-v="${s.id}">${T('Dodaj własny przepis', 'Add your own recipe')}</button>`}</div>`;
   },
   recipe(s) {
     const r = rec(s.id); if (!r) return '';
-    return head(tr(r.name), `${tr(METHODS[r.m])} · ${r.by || tr(BASE)}`, {seed:15}) + `<div class="wrap">${tr(r.about) ? `<p class="lead">${tr(r.about)}</p>` : ''}${doseBox(r)}${optBox(r)}<div id="scaled" style="margin-top:12px">${recipeBody(scaled(r))}</div><div class="btns">${r.own ? `<button class="btn sec" data-a="delrec" data-id="${r.id}">${T('Usuń', 'Delete')}</button><button class="btn sec" data-a="editrec" data-id="${r.id}">${T('Edytuj', 'Edit')}</button>` : `<button class="btn sec" data-a="copyrec" data-id="${r.id}">${T('Kopiuj i zmień', 'Copy and change')}</button>`}</div></div>
+    return head(tr(r.name), r.tea ? tr(METHODS.tea) : `${tr(METHODS[r.m])} · ${r.by || tr(BASE)}`, {seed:15}) + `<div class="wrap two rec"><div class="ca">${tr(r.about) ? `<p class="lead">${tr(r.about)}</p>` : ''}${doseBox(r)}${optBox(r)}</div><div class="cb" id="scaled">${recipeBody(scaled(r))}</div><div class="btns cc">${r.own ? `<button class="btn sec" data-a="delrec" data-id="${r.id}">${T('Usuń', 'Delete')}</button><button class="btn sec" data-a="editrec" data-id="${r.id}">${T('Edytuj', 'Edit')}</button>` : r.tea ? '' : `<button class="btn sec" data-a="copyrec" data-id="${r.id}">${T('Kopiuj i zmień', 'Copy and change')}</button>`}</div></div>
     <div class="sticky" style="bottom:calc(64px + var(--bb))"><button class="btn" data-a="startbrew" data-id="${r.id}">Start</button></div>`;
   },
   brew() { return brewView(); },
   rate() {
     return head(T('Ocena kawy', 'Rate coffee'), T('Osiem cech, skala 1–9', 'Eight attributes, 1–9 scale'), {seed:21}) + `<div class="wrap stack">${db.draft ? draftCard() : ''}
-    ${[['single','other',T('Pojedyncza kawa', 'Single coffee'),T('Jedna kawa, dowolna metoda parzenia', 'One coffee, any brewing method')],['cupping','cupping','Cupping',T('Kilka kaw obok siebie, cecha po cesze', 'Several coffees side by side, attribute by attribute')]].map(x => `<button class="card" data-a="newrate" data-v="${x[0]}"><div class="row"><span class="mi">${ic(x[1])}</span><div class="grow"><div class="ttl">${x[2]}</div><div class="sub">${x[3]}</div></div>${chev()}</div></button>`).join('')}
+    ${[['single','other',T('Pojedyncza kawa', 'Single coffee'),T('Jedna kawa, dowolna metoda parzenia', 'One coffee, any brewing method')],['cupping','cupping','Cupping',T('Kilka kaw obok siebie, cecha po cesze', 'Several coffees side by side, attribute by attribute')],['blind','eye',T('Ślepy cupping', 'Blind cupping'),T('Oceniasz litery, nazwy odkrywasz na końcu', 'Score the letters, reveal the names at the end')]].map(x => `<button class="card" data-a="${x[0] === 'blind' ? 'blind' : 'newrate'}" data-v="${x[0]}"><div class="row"><span class="mi">${ic(x[1])}</span><div class="grow"><div class="ttl">${x[2]}</div><div class="sub">${x[3]}</div></div>${chev()}</div></button>`).join('')}
     <h2>${T('Skala jakości', 'Quality scale')}</h2><dl class="card kv">${SCALE.map((x, i) => i ? `<dt class="num">${i}</dt><dd style="text-align:left">${tr(x)}</dd>` : '').join('')}</dl></div>`;
   },
   form() { return formView(); },
   ranking() {
     if (!db.entries.length) return head('Ranking', '', {seed:27}) + `<div class="wrap"><div class="empty">${ic('cupping')}<h2>${T('Jeszcze pusto', 'Nothing here yet')}</h2><p>${T('Oceń pierwszą kawę, a pojawi się tutaj.', 'Rate your first coffee and it will show up here.')}</p><button class="btn" data-a="tab" data-v="rate">${T('Oceń kawę', 'Rate a coffee')}</button></div></div>`;
-    return head('Ranking', T(`Ocen: ${db.entries.length}`, `Ratings: ${db.entries.length}`), {seed:27}) + `<div class="wrap"><div class="sort"><select class="i" data-sort aria-label="${T('Sortuj według', 'Sort by')}">${sortOpts()}</select><button class="ib" data-a="dir" aria-label="${rk.asc ? T('Rosnąco, zmień', 'Ascending, change') : T('Malejąco, zmień', 'Descending, change')}">${ic(rk.asc ? 'asc' : 'desc')}</button></div><div class="stack" id="rl">${rankList()}</div></div>`;
+    return head('Ranking', T(`Ocen: ${db.entries.length}`, `Ratings: ${db.entries.length}`), {seed:27}) + `<div class="wrap">${fltBox()}<div class="sort"><select class="i" data-sort aria-label="${T('Sortuj według', 'Sort by')}">${sortOpts()}</select><button class="ib" data-a="dir" aria-label="${rk.asc ? T('Rosnąco, zmień', 'Ascending, change') : T('Malejąco, zmień', 'Descending, change')}">${ic(rk.asc ? 'asc' : 'desc')}</button></div><div class="cards" id="rl">${rankList()}</div></div>`;
   },
   entry(s) {
     const e = db.entries.find(x => x.id === s.id); if (!e) return '';
-    const kv = [[T('Palarnia', 'Roastery'), e.roastery],[T('Pochodzenie', 'Origin'), e.origin],[T('Obróbka', 'Process'), e.process],[T('Rodzaj', 'Variety'), e.variety],[T('Data picia', 'Tasted'), fDate(e.date)],[T('Data palenia', 'Roasted'), e.roastDate && fDate(e.roastDate)],[T('Od palenia do parzenia', 'Roast to brew'), e.roastDate && daysBetween(e.roastDate, e.date) >= 0 && plDays(daysBetween(e.roastDate, e.date))],[T('Metoda', 'Method'), tr(METHODS[e.method]) + (e.recipe && e.method !== 'milk' ? ', ' + recName(e.recipe, e.recName) : '')],...setupRows(e),[T('Woda', 'Water'), e.waterName],[T('Młynek', 'Grinder'), [e.grinder, e.grind].filter(Boolean).join(', ')],[T('Cena', 'Price'), e.price != null && `${money(e.price)} ${e.cur}${e.pack ? ' / ' + uCoffee(e.pack) : ''}`],['', price100(e)]].filter(x => x[1]);
+    const kv = [[T('Palarnia', 'Roastery'), e.roastery],[T('Pochodzenie', 'Origin'), e.origin],[T('Obróbka', 'Process'), e.process],[T('Rodzaj', 'Variety'), e.variety],[T('Data picia', 'Tasted'), fDate(e.date)],[T('Data palenia', 'Roasted'), e.roastDate && fDate(e.roastDate)],[T('Od palenia do parzenia', 'Roast to brew'), e.roastDate && daysBetween(e.roastDate, e.date) >= 0 && plDays(daysBetween(e.roastDate, e.date))],[T('Metoda', 'Method'), tr(METHODS[e.method]) + (e.recipe && e.method !== 'milk' ? ', ' + recName(e.recipe, e.recName) : '')],...setupRows(e),[T('Woda', 'Water'), [e.waterName, e.waterV && waterPar(e.waterV) + ' mg/l'].filter(Boolean).join(', ')],[T('Młynek', 'Grinder'), [e.grinder, e.grind].filter(Boolean).join(', ')],[T('Cena', 'Price'), e.price != null && `${money(e.price)} ${e.cur}${e.pack ? ' / ' + uCoffee(e.pack) : ''}`],['', price100(e)]].filter(x => x[1]);
     const mates = e.kind === 'cupping' ? db.entries.filter(x => x.sid === e.sid && x.id !== e.id) : [];
-    return head(esc(coffeeName(e)), e.kind === 'cupping' ? 'Cupping' : T('Pojedyncza ocena', 'Single rating'), {seed:31}) + `<div class="wrap stack">
+    return head(esc(coffeeName(e)), e.blind ? T('Ślepy cupping', 'Blind cupping') : e.kind === 'cupping' ? 'Cupping' : T('Pojedyncza ocena', 'Single rating'), {seed:31}) + `<div class="wrap stack">
     ${e.photo ? `<button class="phb big2" data-a="zoom" data-id="${e.photo}" aria-label="${T('Powiększ zdjęcie', 'Enlarge photo')}"><img src="${PH.url(e.photo)}" alt=""></button>` : ''}
     <dl class="card kv">${kv.map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>
     ${GROUPS.map(g => { const n = e.notes[g.id], d = (e.desc || {})[g.id] || [], sc = g.attrs.filter(a => e.scores[a]); if (!n && !d.length && !sc.length) return ''; return `<div class="card"><dl class="bars">${sc.map(a => `<dt style="${a === sc[0] ? 'margin-top:0' : ''}"><b>${tr(ATTRS[a])}</b><span>${e.scores[a]} · ${tr(SCALE[e.scores[a]])}</span></dt><dd aria-hidden="true">${'<i class="u"></i>'.repeat(e.scores[a]) + '<i></i>'.repeat(9 - e.scores[a])}</dd>`).join('')}</dl><div class="chips">${d.map(chip).join('')}</div>${n ? `<p class="quote">${esc(n)}</p>` : ''}</div>`; }).join('')}
     ${autoAvg(e.scores) ? `<div class="card row"><div class="grow"><div class="ttl">${tr(AUTO)}</div><div class="sub">${T('Średnia z ocen cząstkowych', 'Average of the partial scores')}</div></div><b class="big num">${autoText(e.scores)}</b></div>` : ''}
+    ${e.dup ? `<p class="note" style="margin-bottom:0">${T(`Ta kawa była w dwóch miseczkach. Druga dostała ${e.dup}.`, `This coffee was in two bowls. The second one scored ${e.dup}.`)}</p>` : ''}
+    <button class="btn sec" data-a="card" data-id="${e.id}">${ic('share').replace('<svg', '<svg width="20" height="20"')}${T('Udostępnij kartę kawy', 'Share a coffee card')}</button>
+    ${e.bag && bagOf(e.bag) ? `<button class="btn sec" style="margin-top:10px" data-a="go" data-v="bag" data-id="${e.bag}">${T('Pokaż na półce', 'Show on the shelf')}</button>` : ''}
     ${mates.length ? `<h2>${T('Z tego samego cuppingu', 'From the same cupping')}</h2>${mates.map(m => entryRow(m, chev())).join('')}` : ''}
     <div class="btns"><button class="btn sec" data-a="del" data-id="${e.id}">${T('Usuń', 'Delete')}</button><button class="btn" data-a="edit" data-id="${e.id}">${e.kind === 'cupping' ? T('Edytuj cupping', 'Edit cupping') : T('Edytuj', 'Edit')}</button></div></div>`;
   },
   water() { return waterView(); },
   know() {
-    return head(T('Baza wiedzy', 'Learn'), '', {seed:35}) + `<div class="wrap stack">${ARTICLES.map(a => `<button class="card" data-a="go" data-v="article" data-id="${a.id}"><div class="row"><span class="mi">${ic(a.icon)}</span><div class="grow"><div class="ttl">${tr(a.title)}</div><div class="sub">${tr(a.lead)}</div></div>${chev()}</div></button>`).join('')}<p class="sub" style="padding:8px 4px">${T('Kolejne tematy będą dochodzić z czasem.', 'More topics will be added over time.')}</p></div>`;
+    return head(T('Baza wiedzy', 'Learn'), '', {seed:35}) + `<div class="wrap"><div class="cards">${ARTICLES.map(a => `<button class="card" data-a="go" data-v="article" data-id="${a.id}"><div class="row"><span class="mi">${ic(a.icon)}</span><div class="grow"><div class="ttl">${tr(a.title)}</div><div class="sub">${tr(a.lead)}</div></div>${chev()}</div></button>`).join('')}</div><p class="sub" style="padding:8px 4px">${T('Kolejne tematy będą dochodzić z czasem.', 'More topics will be added over time.')}</p></div>`;
   },
   article(s) {
     const a = ARTICLES.find(x => x.id === s.id);
@@ -257,22 +273,22 @@ const VIEWS = {
     <p class="sub">${T('Oceny są zapisane tylko na tym urządzeniu. Kopia pozwoli przenieść je na inny telefon lub komputer.', 'Ratings are stored only on this device. A backup lets you move them to another phone or computer.')}</p>
     <div class="btns" style="margin-top:12px"><button class="btn sec" data-a="export">${T('Zapisz kopię', 'Save backup')}</button><button class="btn sec" data-a="import">${T('Wczytaj kopię', 'Load backup')}</button></div>
     <input type="file" id="imp" accept="application/json,.json" hidden>`}
-    <p class="sub" style="text-align:center;padding-top:14px">KAWAPOL 1.4</p></div>`;
+    <p class="sub" style="text-align:center;padding-top:14px">KAWAPOL 1.7.2</p></div>`;
   }
 };
 function recipeBody(r) {
   let t = 0, known = true;
     const tl = r.s.map(x => { const h = `<li><time class="num">${known ? mmss(t) : ''}</time><span class="${x.to ? 'pour' : ''}">${tr(x.x)}</span></li>`; if (stepTime(x)) t += stepTime(x); else known = false; return h; }).join('');
-    return `<dl class="facts"><div><dt>${T('Kawa', 'Coffee')}</dt><dd>${uCoffee(r.c)}</dd></div><div><dt>${r.out ? T('Napar', 'Yield') : T('Woda', 'Water')}</dt><dd>${recWater(r)}${r.extra ? `<small>${tr(r.extra)}</small>` : ''}</dd></div>
+    return `<dl class="facts"><div><dt>${r.tea ? T('Herbata', 'Tea') : T('Kawa', 'Coffee')}</dt><dd>${uCoffee(r.c)}</dd></div><div><dt>${r.out ? T('Napar', 'Yield') : T('Woda', 'Water')}</dt><dd>${recWater(r)}${r.extra ? `<small>${tr(r.extra)}</small>` : ''}</dd></div>
     <div><dt>${T('Temperatura', 'Temperature')}</dt><dd>${r.temp ? uTemp(r.temp) : tr(r.tempText)}</dd></div>${recTime(r) ? `<div><dt>${T('Czas', 'Time')}</dt><dd class="num">${T('ok.', 'about')} ${mmss(recTime(r))}</dd></div>` : ''}
-    ${r.milk ? `<div class="wide"><dt>${T('Mleko', 'Milk')}</dt><dd>${uMilk(r.milk)}</dd></div>` : ''}<div class="wide"><dt>${T('Mielenie', 'Grind')}</dt><dd class="gd">${tr(r.grind)}${grindBtn(r)}</dd></div></dl>
+    ${r.milk ? `<div class="wide"><dt>${T('Mleko', 'Milk')}</dt><dd>${uMilk(r.milk)}</dd></div>` : ''}${r.tea ? '' : `<div class="wide"><dt>${T('Mielenie', 'Grind')}</dt><dd class="gd">${tr(r.grind)}${grindBtn(r)}</dd></div>`}</dl>
     ${r.prep.length ? `<h2>${T('Przygotowanie', 'Preparation')}</h2>` : ''}<ul class="dots">${r.prep.map(p => `<li>${tr(p)}</li>`).join('')}</ul>
     <h2>${T('Etapy', 'Steps')}</h2><ol class="tl">${tl}</ol>
     ${r.tips.length ? `<h2>${r.own ? T('Notatki', 'Notes') : T('Wskazówki', 'Tips')}</h2>` : ''}<ul class="dots">${r.tips.map(p => `<li>${tr(p)}</li>`).join('')}</ul>`;
 }
 
 const recName = (id, saved) => { const o = ownRec(id), r = RECIPES.find(x => x.id === id); return o ? o.name : r ? tr(r.name) : saved || ''; };   // zwykły tekst, do escapowania
-const draftCard = () => `<button class="card" data-a="cont" style="margin-top:14px"><div class="row"><div class="grow"><div class="ttl">${db.draft.edit ? T('Dokończ edycję', 'Finish editing') : T('Dokończ ocenę', 'Finish your rating')}</div><div class="sub">${esc((db.draft.kind === 'cupping' ? 'Cupping: ' : '') + db.draft.coffees.map(coffeeName).join(', '))}</div></div>${chev()}</div></button>`;
+const draftCard = () => `<button class="card" data-a="cont" style="margin-top:14px"><div class="row"><div class="grow"><div class="ttl">${db.draft.edit ? T('Dokończ edycję', 'Finish editing') : T('Dokończ ocenę', 'Finish your rating')}</div><div class="sub">${hidden(db.draft) ? T('Ślepy cupping, nazwy zakryte', 'Blind cupping, names hidden') : esc((db.draft.kind === 'cupping' ? 'Cupping: ' : '') + db.draft.coffees.map(coffeeName).join(', '))}</div></div>${chev()}</div></button>`;
 
 /* ---------- ranking ---------- */
 let rk = {by:'overall', asc:false};
@@ -283,7 +299,8 @@ function sorted() {
     const c = x < y ? -1 : x > y ? 1 : 0; return c ? (rk.asc ? c : -c) : (b.scores.overall || 0) - (a.scores.overall || 0) || newest(a, b); });
 }
 function rankList() {
-  return sorted().map((e, i) => { const v = rkVal(e); let r;
+  const l = sorted().filter(fltPass); if (!l.length) return `<div class="empty"><p>${T('Żadna kawa nie pasuje do filtrów.', 'No coffee matches the filters.')}</p></div>`;
+  return l.map((e, i) => { const v = rkVal(e); let r;
     if (rk.by === 'price') r = v == null ? '–' : price100(e).replace(' / ', '<small>/ ') + '</small>';
     else if (rk.by === 'date' || rk.by === 'roast') r = `<small>${v ? fDate(v) : '–'}</small>`;
     else if (rk.by === 'overall') r = `<small>${fDate(e.date)}</small>`;
@@ -302,44 +319,53 @@ const LET = i => String.fromCharCode(65 + i);
 const KEYMAP = {};
 WHEEL.forEach(([k, pl, col, subs]) => { KEYMAP[k] = [pl, k, col]; subs.forEach(([s, sp, lv]) => { KEYMAP[s] = [sp, s, col]; lv.forEach(([l, lp]) => KEYMAP[l] = [lp, l, col]); }); });
 const chip = k => { const m = KEYMAP[k]; return m ? `<span class="chip" style="--k:${m[2]}">${esc(tr(m))}</span>` : ''; };
-const uniq = k => [...new Set(db.entries.map(e => e[k]).filter(Boolean))].slice(0, 40);
+/* podpowiedzi z ocen i z półki: najnowsze pierwsze, bez powtórek różniących się wielkością liter lub spacjami */
+const uniq = k => {
+  const m = new Map();
+  [...db.entries, ...db.shelf].sort((x, y) => (y.ts || 0) - (x.ts || 0)).forEach(e => { const v = String(e[k] || '').trim().replace(/\s+/g, ' '), q = v.toLowerCase(); if (v && !m.has(q)) m.set(q, v); });
+  return [...m.values()].slice(0, 200);
+};
 function formView() {
   const d = db.draft, cup = d.kind === 'cupping';
   const inp = (k, n, o = {}) => `<label class="f"><span>${n}</span><input class="i" data-k="${k}" ${o.c != null ? `data-c="${o.c}"` : ''} type="${o.type || 'text'}" ${o.dec ? 'inputmode="decimal"' : ''} ${o.list ? `list="${o.list}"` : ''} ${o.max ? `max="${o.max}"` : ''} value="${esc(o.val ?? '')}" placeholder="${o.ph || ''}" autocomplete="off">${o.hint ? `<small data-hint="${o.hint}${o.c}">${o.hintv || ''}</small>` : ''}</label>`;
   const packU = db.set.dose === 'oz' ? 'oz' : 'g';
   const packV = g => g == null ? '' : packU === 'oz' ? +(g / 28.3495).toFixed(2) : g;
-  const info = (c, i) => `<div class="fields">
+  const hid = hidden(d);
+  const info = (c, i) => `<div class="fields">${bagSelect(c, i)}
     ${inp('name', T('Nazwa kawy', 'Coffee name'), {c:i, val:c.name, ph:T('jak na opakowaniu', 'as on the bag')})}
     ${inp('roastery', T('Palarnia', 'Roastery'), {c:i, val:c.roastery, list:'dl-roastery'})}
     ${inp('origin', T('Pochodzenie', 'Origin'), {c:i, val:c.origin, list:'dl-origin', ph:T('np. Etiopia, Guji', 'e.g. Ethiopia, Guji')})}<button class="add lk" data-a="go" data-v="article" data-id="origin">${T('Pochodzenie a smak', 'Origin and taste')}</button>
     <div class="g2">${inp('process', T('Obróbka', 'Process'), {c:i, val:c.process, list:'dl-process', ph:T('np. Washed', 'e.g. Washed')})}${inp('variety', T('Rodzaj', 'Variety'), {c:i, val:c.variety, ph:T('np. Bourbon', 'e.g. Bourbon')})}</div><button class="add lk" data-a="go" data-v="article" data-id="processing">${T('Sposoby obróbki', 'Processing methods')}</button>
     <div class="g2">${inp('price', T('Cena', 'Price') + ` (${c.cur || db.set.cur})`, {c:i, dec:1, val:c.price})}${inp('pack', T('Za ile kawy', 'For how much') + ` (${packU})`, {c:i, dec:1, val:packV(c.pack), ph:packU === 'oz' ? '12' : '250'})}</div>${photoBox(c, i)}</div>`;
   const roast = (c, i, n) => inp('roastDate', n, {c:i, type:'date', val:c.roastDate, max:today(), hint:'rd', hintv:roastHint(c)});
-  const row = (a, c, i) => { const v = c.scores[a]; return `<div class="sr ${cup ? '' : 'one'}"><div class="hd">${cup ? `<span class="let">${LET(i)}</span><span class="nm" data-nm="${i}">${esc(coffeeName(c))}</span>` : '<span class="nm"></span>'}<output data-out="${a}${i}">${v ? tr(SCALE[v]) : ''}</output></div><div class="scale" role="group" aria-label="${tr(ATTRS[a])}${cup ? ' ' + LET(i) : ''}" data-s="${a}" data-c="${i}">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-a="score" data-v="${n}" class="${v === n ? 'on' : v > n ? 'u' : ''}" aria-pressed="${v === n}" aria-label="${n}, ${tr(SCALE[n])}">${n}</button>`).join('')}</div></div>`; };
+  const row = (a, c, i) => { const v = c.scores[a]; return `<div class="sr ${cup ? '' : 'one'}"><div class="hd">${cup ? `<span class="let">${LET(i)}</span><span class="nm" data-nm="${i}">${hid ? '' : esc(coffeeName(c))}</span>` : '<span class="nm"></span>'}<output data-out="${a}${i}">${v ? tr(SCALE[v]) : ''}</output></div><div class="scale" role="group" aria-label="${tr(ATTRS[a])}${cup ? ' ' + LET(i) : ''}" data-s="${a}" data-c="${i}">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-a="score" data-v="${n}" class="${v === n ? 'on' : v > n ? 'u' : ''}" aria-pressed="${v === n}" aria-label="${n}, ${tr(SCALE[n])}">${n}</button>`).join('')}</div></div>`; };
   const notes = (g, c, i) => `<div class="nt">${g.wheel ? `<button class="add" data-a="wheel" data-g="${g.id}" data-c="${i}">${ic('plus')}${T('Nuty', 'Notes')}${cup ? ' ' + LET(i) : ''}</button><div class="chips" data-chips="${g.id}${i}">${(c.desc[g.id] || []).map(chip).join('')}</div>` : ''}<textarea class="i" style="margin-top:8px" rows="2" data-n="${g.id}" data-c="${i}" aria-label="${T('Notatki', 'Comments')}${cup ? ' ' + LET(i) : ''}: ${tr(g.name)}" placeholder="${T('Notatki', 'Comments')}${cup ? ' ' + LET(i) : ''}">${esc(c.notes[g.id])}</textarea></div>`;
-  return head(d.edit ? T('Edycja oceny', 'Edit rating') : cup ? 'Cupping' : T('Ocena kawy', 'Rate a coffee'), T('Zapisuje się na bieżąco jako szkic', 'Saved as a draft as you go'), {seed:51}) + `<div class="wrap">
+  return head(d.edit ? T('Edycja oceny', 'Edit rating') : hid || d.blind ? T('Ślepy cupping', 'Blind cupping') : cup ? 'Cupping' : T('Ocena kawy', 'Rate a coffee'), T('Zapisuje się na bieżąco jako szkic', 'Saved as a draft as you go'), {seed:51}) + `<div class="wrap two form"><div>
   ${['roastery', 'origin'].map(k => `<datalist id="dl-${k}">${uniq(k).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`).join('')}
   <datalist id="dl-process">${['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet hulled'].map(x => `<option value="${x}">`).join('')}</datalist>
   <h2>${cup ? T('Kawy', 'Coffees') : T('Kawa', 'Coffee')}</h2>
-  ${cup ? `<div class="stack">${d.coffees.map((c, i) => `<details class="card" data-det="${i}" ${i === openC ? 'open' : ''}><summary><span class="let">${LET(i)}</span><span class="grow ttl" style="flex:1;min-width:0" data-nm="${i}">${esc(coffeeName(c))}</span>${chev()}</summary><div class="in">${info(c, i)}${d.coffees.length > 1 ? `<button class="add" style="margin-top:12px" data-a="rmcoffee" data-c="${i}">${ic('x')}${T('Usuń tę kawę', 'Remove this coffee')}</button>` : ''}</div></details>`).join('')}</div>${d.coffees.length < 12 ? `<button class="add" style="margin-top:8px" data-a="addcoffee">${ic('plus')}${T('Dodaj kawę', 'Add coffee')}</button>` : ''}` : `<div class="card">${info(d.coffees[0], 0)}</div>`}
+  ${hid ? blindBox(d) : cup ? `<div class="stack">${d.coffees.map((c, i) => `<details class="card" data-det="${i}" ${i === openC ? 'open' : ''}><summary><span class="let">${LET(i)}</span><span class="grow ttl" style="flex:1;min-width:0" data-nm="${i}">${esc(coffeeName(c))}</span>${chev()}</summary><div class="in">${info(c, i)}${d.coffees.length > 1 && !d.blind ? `<button class="add" style="margin-top:12px" data-a="rmcoffee" data-c="${i}">${ic('x')}${T('Usuń tę kawę', 'Remove this coffee')}</button>` : ''}</div></details>`).join('')}</div>${d.coffees.length < 12 && !d.blind ? `<button class="add" style="margin-top:8px" data-a="addcoffee">${ic('plus')}${T('Dodaj kawę', 'Add coffee')}</button>` : ''}` : `<div class="card">${info(d.coffees[0], 0)}</div>`}
   <h2>${T('Parzenie', 'Brewing')}</h2><div class="card fields">
     <div class="${cup ? '' : 'g2 top2'}"><label class="f"><span>${T('Data picia', 'Date tasted')}</span><input class="i" type="date" data-k="date" value="${esc(d.date)}"></label>${cup ? '' : roast(d.coffees[0], 0, T('Data palenia', 'Roast date'))}</div>
-    ${cup ? d.coffees.map((c, i) => roast(c, i, T('Data palenia', 'Roast date') + ' ' + LET(i))).join('') : ''}
-    ${cup ? `<button class="btn sec" data-a="go" data-v="recipe" data-id="cupping">${T('Stoper cuppingu', 'Cupping timer')}</button>` : `<label class="f"><span>${T('Metoda parzenia', 'Brewing method')}</span><select class="i" data-k="method">${Object.keys(METHODS).filter(m => m !== 'cupping').map(m => `<option value="${m}" ${d.method === m ? 'selected' : ''}>${tr(METHODS[m])}</option>`).join('')}</select>${d.recipe ? `<small data-rec>${esc(recName(d.recipe, d.recName))}</small>` : ''}</label>`}
-    ${inp('waterName', T('Woda', 'Water'), {val:d.waterName, ph:T('np. filtrowana, 120 ppm', 'e.g. filtered, 120 ppm')})}
-    ${gearFields(d)}</div>
-  <h2>${T('Wrażenie jakości', 'Impression of quality')}</h2><p class="legend">${T('1 to ekstremalnie niska jakość, 5 średnia, 9 ekstremalnie wysoka.', '1 is extremely low quality, 5 average, 9 extremely high.')}</p>
+    ${cup && !hid ? d.coffees.map((c, i) => roast(c, i, T('Data palenia', 'Roast date') + ' ' + LET(i))).join('') : ''}
+    ${cup ? `<button class="btn sec" data-a="go" data-v="recipe" data-id="cupping">${T('Stoper cuppingu', 'Cupping timer')}</button>` : `<label class="f"><span>${T('Metoda parzenia', 'Brewing method')}</span><select class="i" data-k="method">${Object.keys(METHODS).filter(m => m !== 'cupping' && m !== 'tea').map(m => `<option value="${m}" ${d.method === m ? 'selected' : ''}>${tr(METHODS[m])}</option>`).join('')}</select>${d.recipe ? `<small data-rec>${esc(recName(d.recipe, d.recName))}</small>` : ''}</label>`}
+    ${waterField(d)}
+    ${gearFields(d)}</div></div>
+  <div><h2>${T('Wrażenie jakości', 'Impression of quality')}</h2><p class="legend">${T('1 to ekstremalnie niska jakość, 5 średnia, 9 ekstremalnie wysoka.', '1 is extremely low quality, 5 average, 9 extremely high.')}</p>
   <div class="stack" style="margin-top:12px">${GROUPS.map(g => `<div class="card">${g.attrs.map(a => `<div class="attr ${g.id === 'body' ? 'q' : ''}">${tr(ATTRS[a])}${g.id === 'body' ? ` <small>(${T('oceniana jest jakość, a nie siła', 'rate quality, not intensity')})</small>` : ''}</div>${d.coffees.map((c, i) => row(a, c, i)).join('')}`).join('')}${g.id === 'overall' ? autoBox(d, cup) : ''}${d.coffees.map((c, i) => notes(g, c, i)).join('')}</div>`).join('')}</div>
   <p class="err" id="err" role="alert" style="margin-top:14px"></p>
-  <div class="btns"><button class="btn sec" data-a="discard">${T('Odrzuć', 'Discard')}</button><button class="btn" data-a="saverate">${T('Zapisz ocenę', 'Save rating')}</button></div></div>`;
+  <div class="btns"><button class="btn sec" data-a="discard">${T('Odrzuć', 'Discard')}</button>${hid ? `<button class="btn" data-a="blreveal">${T('Odkryj nazwy', 'Reveal the names')}</button>` : `<button class="btn" data-a="saverate">${T('Zapisz ocenę', 'Save rating')}</button>`}</div></div></div>`;
 }
-const autoBox = (d, cup) => `<div class="auto"><div class="attr">${tr(AUTO)} <small>${T('średnia z siedmiu ocen powyżej', 'average of the seven scores above')}</small></div>${d.coffees.map((c, i) => `<div class="al">${cup ? `<span class="let">${LET(i)}</span><span class="nm" data-nm="${i}">${esc(coffeeName(c))}</span>` : ''}<b class="num" data-auto="${i}">${autoText(c.scores)}</b></div>`).join('')}</div>`;
+const autoBox = (d, cup) => `<div class="auto"><div class="attr">${tr(AUTO)} <small>${T('średnia z siedmiu ocen powyżej', 'average of the seven scores above')}</small></div>${d.coffees.map((c, i) => `<div class="al">${cup ? `<span class="let">${LET(i)}</span><span class="nm" data-nm="${i}">${hidden(d) ? '' : esc(coffeeName(c))}</span>` : ''}<b class="num" data-auto="${i}">${autoText(c.scores)}</b></div>`).join('')}</div>`;
 let openC = 0;
 const roastHint = c => { if (!c.roastDate) return ''; const n = daysBetween(c.roastDate, db.draft.date || today()); return n < 0 ? T('Data palenia jest późniejsza niż data picia', 'Roast date is after the tasting date') : T(`${plDays(n)} od palenia`, `${plDays(n)} off roast`); };
 function rerenderForm() { const y = scrollY; render(); scrollTo(0, y); }
 function saveRating() {
   const d = db.draft, hasInfo = c => c.name || c.roastery || c.origin, touched = c => hasInfo(c) || c.photo || Object.keys(c.scores).length || Object.values(c.notes).some(Boolean) || Object.values(c.desc).some(a => a.length);
-  const list = d.kind === 'cupping' ? d.coffees.filter(touched) : d.coffees, L = c => d.kind === 'cupping' ? ' ' + LET(d.coffees.indexOf(c)) : '';
+  if (hidden(d)) return blReveal();
+  let list = d.kind === 'cupping' ? d.coffees.filter(touched) : d.coffees;
+  if (d.blind) list = list.filter((c, i) => { const f = list.find((x, k) => k < i && (c.bag ? x.bag === c.bag : sameCoffee(x, c))); if (f) f.dup = c.scores.overall; c.blind = true; return !f; });
+  const L = c => d.kind === 'cupping' ? ' ' + LET(d.coffees.indexOf(c)) : '';
   let m = '';
   if (!list.length) m = T('Opisz i oceń przynajmniej jedną kawę.', 'Describe and score at least one coffee.');
   const a = list.find(c => !hasInfo(c)), b = list.find(c => !c.scores.overall);
@@ -347,8 +373,9 @@ function saveRating() {
   else if (b) m = T(`Kawa${L(b)}: zaznacz ocenę całościową.`, `Coffee${L(b)}: choose an overall score.`);
   if (m) { $('#err').textContent = m; $('#err').scrollIntoView({block:'center'}); return; }
   const old = db.entries, oldDraft = d;
-  const rows = list.map(c => ({...c, sid:d.sid, kind:d.kind, date:d.date || today(), ts:d.ts || Date.now(), rest:c.roastDate && daysBetween(c.roastDate, d.date || today()) >= 0 ? daysBetween(c.roastDate, d.date || today()) : null, method:d.method, recipe:d.recipe || null, recName:d.recipe ? recName(d.recipe, d.recName) : null, filter:d.filter, filterName:d.filterName, cap:d.cap, drink:d.drink || (d.method === 'milk' ? 'cappuccino' : null), milkName:d.milkName, base:d.base, froth:d.froth, waterName:d.waterName, grinder:d.grinder, grind:d.grind, cur:c.cur || db.set.cur}));
+  const rows = list.map(c => ({...c, sid:d.sid, kind:d.kind, date:d.date || today(), ts:d.ts || Date.now(), rest:c.roastDate && daysBetween(c.roastDate, d.date || today()) >= 0 ? daysBetween(c.roastDate, d.date || today()) : null, method:d.method, recipe:d.recipe || null, recName:d.recipe ? recName(d.recipe, d.recName) : null, filter:d.filter, filterName:d.filterName, cap:d.cap, drink:d.drink || (d.method === 'milk' ? 'cappuccino' : null), milkName:d.milkName, base:d.base, froth:d.froth, waterName:d.waterName, waterV:waterSnap(d.waterName) || d.waterV || null, grinder:d.grinder, grind:d.grind, cur:c.cur || db.set.cur}));
   db.entries = db.entries.filter(e => e.sid !== d.sid).concat(rows);
+  if (d.kind === 'single' && d.recipe) grSave({g:d.grinder || '', r:baseId(d.recipe), b:rows[0].bag || ''}, d.grind || (db.grinds.find(x => x.g === (d.grinder || '') && x.r === baseId(d.recipe) && x.b === (rows[0].bag || '')) || {}).v, coffeeName(rows[0]));
   db.last = {...db.last, waterName:d.waterName, grinder:d.grinder}; db.draft = null;
   if (!save()) { db.entries = old; db.draft = oldDraft; $('#err').textContent = T('Nie udało się zapisać. Sprawdź wolne miejsce w telefonie.', 'Could not save. Check free space on your phone.'); return; }
   PH.gc(); toast(T('Zapisano', 'Saved'));
@@ -356,12 +383,12 @@ function saveRating() {
 }
 function editEntry(id) {
   const e = db.entries.find(x => x.id === id), all = db.entries.filter(x => x.sid === e.sid);
-  const start = () => { db.draft = JSON.parse(JSON.stringify({kind:e.kind, sid:e.sid, edit:true, date:e.date, ts:e.ts, method:e.method, recipe:e.recipe, recName:e.recName, filter:e.filter, filterName:e.filterName, cap:e.cap, drink:e.drink, milkName:e.milkName, base:e.base, froth:e.froth, waterName:e.waterName, grinder:e.grinder, grind:e.grind,
-    coffees:all.map(({id, name, roastery, origin, process, variety, roastDate, price, pack, cur, scores, notes, desc, photo}) => ({id, name, roastery, origin, process, variety, roastDate, price, pack, cur, scores, notes, desc, photo}))})); openC = -1; save(); go('form'); };
+  const start = () => { db.draft = JSON.parse(JSON.stringify({kind:e.kind, sid:e.sid, edit:true, date:e.date, ts:e.ts, method:e.method, recipe:e.recipe, recName:e.recName, filter:e.filter, filterName:e.filterName, cap:e.cap, drink:e.drink, milkName:e.milkName, base:e.base, froth:e.froth, waterName:e.waterName, waterV:e.waterV, grinder:e.grinder, grind:e.grind,
+    coffees:all.map(({id, name, roastery, origin, process, variety, roastDate, price, pack, cur, scores, notes, desc, photo, bag, blind, dup}) => ({id, name, roastery, origin, process, variety, roastDate, price, pack, cur, scores, notes, desc, photo, bag, blind, dup}))})); openC = -1; save(); go('form'); };
   guardDraft(start);
 }
 function guardDraft(fn) { db.draft && draftHasData() ? confirmBox(T('Masz niedokończoną ocenę', 'You have an unfinished rating'), T('Zaczynając nową, stracisz szkic.', 'Starting a new one discards the draft.'), T('Zacznij nową', 'Start new'), fn) : fn(); }
-const draftHasData = () => db.draft.edit || db.draft.coffees.some(c => c.photo || Object.keys(c.scores).length || c.name || c.roastery || c.origin || Object.values(c.notes).some(Boolean) || Object.values(c.desc).some(a => a.length));
+const draftHasData = () => db.draft.edit || db.draft.blind || db.draft.coffees.some(c => c.photo || Object.keys(c.scores).length || c.name || c.roastery || c.origin || Object.values(c.notes).some(Boolean) || Object.values(c.desc).some(a => a.length));
 
 /* ---------- okna ---------- */
 let layerDone = null, layerFrom = null;
@@ -397,9 +424,8 @@ function step(d) {
   if (d > 0 && brew.i >= brew.r.s.length - 1) return finish();
   brew.i = Math.max(0, brew.i + d); brew.st = n; brew.tickS = -1; beep('step'); render();
 }
-function finish() { brew.total = (clockNow() - brew.t0) / 1000; brew.done = true; clearInterval(timer); timer = null; awake(false); beep('end'); render(); scrollTo(0, 0); }
+function finish() { brew.total = (clockNow() - brew.t0) / 1000; brew.done = true; useBag(); clearInterval(timer); timer = null; awake(false); beep('end'); render(); scrollTo(0, 0); }
 function togglePause() { const n = Date.now(); if (brew.pausedAt) { const p = n - brew.pausedAt; brew.t0 += p; brew.st += p; brew.pausedAt = 0; } else brew.pausedAt = n; render(); }
-const prevTo = i => { for (let j = i - 1; j >= 0; j--) if (brew.r.s[j].to) return brew.r.s[j].to; return 0; };
 function tick() {
   if (!brew || brew.i < 0 || brew.done || cur().v !== 'brew') return;
   const n = clockNow(); let s = brew.r.s[brew.i], moved = false;
@@ -409,36 +435,27 @@ function tick() {
   $('#clock').textContent = mmss((n - brew.t0) / 1000);
   $('#left').textContent = left != null ? T('jeszcze ', '') + mmss(Math.ceil(left)) + T('', ' left') : s.goal ? mmss(el) + ' · ' + goalText(s) : '';
   if (left != null && s.sec >= 10 && left <= 3 && left > 0 && Math.ceil(left) !== brew.tickS && !brew.pausedAt) { brew.tickS = Math.ceil(left); beep('tick'); }
-  const a = prevTo(brew.i), lvl = s.to ? a + (s.to - a) * Math.min(1, s.sec || s.goal ? el / (s.sec || goalEnd(s)) : 1) : a;
-  setLevel(lvl / maxTo());
+  setProg(s.sec ? el / s.sec : s.goal ? el / goalEnd(s) : s.drain ? el / s.drain : .7);
 }
 function stepHint(r, i) {
   const s = r.s[i]; if (s.hint) return tr(s.hint); if (!s.drain) return '';
   const t = r.s.slice(0, i + 1).map(stepTime); return t.every(Boolean) ? T('Zwykle kończy się ok. ', 'Usually done at about ') + mmss(t.reduce((a, b) => a + b, 0)) + T(' na stoperze', ' on the timer') : '';
 }
-const maxTo = () => Math.max(...brew.r.s.map(s => s.to || 0), 1);
-function setLevel(q) { const l = $('#liq'); if (l) l.style.transform = `translateY(${(1 - q) * 150 + (q <= .002 ? 26 : 0)}px)`; }
-function glass() { return brew.r.m === 'milk' ? milkGlass() : glassStd(); }
-function glassStd() {
-  const mx = maxTo(), s = brew.r.s[brew.i], marks = brew.r.m === 'moka' ? [] : [...new Set(brew.r.s.map(x => x.to).filter(Boolean))];
-  return `<svg viewBox="0 0 210 206" aria-hidden="true"><defs><clipPath id="g"><path d="M31 6h108l-9 178a14 14 0 0 1-14 13H54a14 14 0 0 1-14-13z"/></clipPath><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5432"/><stop offset=".25" stop-color="#5a3420"/><stop offset="1" stop-color="#2f1c14"/></linearGradient></defs>
-  <path d="M31 6h108l-9 178a14 14 0 0 1-14 13H54a14 14 0 0 1-14-13z" fill="#fffaf3"/><g clip-path="url(#g)"><g id="liq" style="transform:translateY(176px)"><rect x="20" y="46" width="130" height="170" fill="url(#k)"/><g fill="#ecd6b8"><rect x="20" y="42" width="130" height="7"/>${[[36,9],[50,7],[63,10],[79,7],[92,9],[107,8],[120,10],[134,8]].map(([x, r]) => `<circle cx="${x}" cy="44" r="${r}"/>`).join('')}</g><g fill="none" stroke="#c9a57c" stroke-width="1.200"><circle cx="58" cy="42" r="3"/><circle cx="97" cy="41" r="2.500"/><circle cx="118" cy="43" r="3.500"/><circle cx="78" cy="45" r="2"/></g></g></g>
-  <path d="M31 6h108l-9 178a14 14 0 0 1-14 13H54a14 14 0 0 1-14-13z" fill="none" stroke="#d3b896" stroke-width="2.500"/>
-  ${marks.map(m => { const y = 46 + (1 - m / mx) * 150, on = s && s.to === m; return `<path d="M${on ? 134 : 141} ${y}h${on ? 17 : 8}" stroke="${on ? '#a23b2a' : '#d3b896'}" stroke-width="2"/><text x="155" y="${y + 4}" class="${on ? 'on' : ''}">${uWater(m)}</text>`; }).join('')}</svg>`;
-}
-const prepBody = r => `<p class="sub num">${recMeta(r)}</p><p class="sub gd">${T('Mielenie', 'Grind')}: ${tr(r.grind).toLowerCase()}${grindBtn(r)}</p><ul class="prep" style="margin-top:6px">${r.prep.map(p => `<li><label><input type="checkbox"><span>${tr(p)}</span></label></li>`).join('')}</ul><p class="next" style="margin-top:14px">${T('Pierwszy etap', 'First step')}: ${tr(r.s[0].x)}</p>`;
+/* rysunek etapu: ruchome części przesuwają się razem z czasem */
+function setProg(p) { p = Math.min(1, Math.max(0, p)); document.querySelectorAll('.scn .lv').forEach(l => { const a = +l.dataset.a, b = +l.dataset.b; l.style.transform = `translateY(${(a + (b - a) * p).toFixed(1)}px)`; }); }
+const prepBody = r => `<p class="sub num">${recMeta(r)}</p>${r.tea ? '' : `<p class="sub gd">${T('Mielenie', 'Grind')}: ${tr(r.grind).toLowerCase()}${grindBtn(r)}</p>`}<ul class="prep" style="margin-top:6px">${r.prep.map(p => `<li><label><input type="checkbox"><span>${tr(p)}</span></label></li>`).join('')}</ul><p class="next" style="margin-top:14px">${T('Pierwszy etap', 'First step')}: ${tr(r.s[0].x)}</p>`;
 function brewView() {
   const r = brew.r, s = r.s[brew.i], nx = r.s[brew.i + 1];
-  const bar = `<div class="bar"><button class="ib" data-a="back" aria-label="${T('Zamknij', 'Close')}">${ic('x')}</button><b>${tr(METHODS[r.m])}, ${tr(r.name)}</b><span class="ib"></span></div>`;
+  const bar = `<div class="bar"><button class="ib" data-a="back" aria-label="${T('Zamknij', 'Close')}">${ic('x')}</button><b>${r.tea ? '' : tr(METHODS[r.m]) + ', '}${tr(r.name)}</b><span class="ib"></span></div>`;
   if (brew.i < 0) return `<div class="brew">${bar}<div style="flex:1"><h1 style="font-size:25px;margin:14px 0 14px">${T('Przygotowanie', 'Preparation')}</h1>${doseBox(rec(r.id))}${optBox(rec(r.id))}<div id="scaled" style="margin-top:14px">${prepBody(r)}</div></div><button class="btn" style="position:sticky;bottom:calc(16px + var(--bb));flex:none" data-a="begin">${T('Włącz stoper', 'Start the timer')}</button></div>`;
-  if (brew.done) return `<div class="brew">${bar}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center"><div class="glass" style="height:220px;flex:none">${glass().replace('translateY(176px)', 'translateY(0)').replace('<svg', '<svg height="220" style="margin:auto"')}</div><h1 style="font-size:28px;margin-top:22px">${T('Smacznego!', 'Enjoy!')}</h1><p class="sub num">${T('Całkowity czas', 'Total time')}: ${mmss(brew.total)}</p></div><div class="stack">${r.m === 'cupping' ? '' : `<button class="btn" data-a="ratebrew">${T('Oceń tę kawę', 'Rate this coffee')}</button>`}<button class="btn sec" data-a="donebrew">${T('Zakończ', 'Finish')}</button></div></div>`;
-  return `<div class="brew">${bar}<div class="prog" role="img" aria-label="${T('Etap', 'Step')} ${brew.i + 1} / ${r.s.length}">${r.s.map((x, i) => `<i class="${i < brew.i ? 'd' : i === brew.i ? 'c' : ''}"></i>`).join('')}</div><div class="clock ${brew.pausedAt ? 'paused' : ''}" id="clock">0:00</div><div class="glass">${glass()}</div><div class="now"><h2 aria-live="assertive">${tr(s.x)}</h2><div class="left" id="left"></div>${stepHint(brew.r, brew.i) ? `<p class="hint">${stepHint(brew.r, brew.i)}</p>` : ''}</div><p class="next">${nx ? T('Potem: ', 'Next: ') + tr(nx.x) : T('To ostatni etap', 'This is the last step')}</p>
+  if (brew.done) return `<div class="brew">${bar}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center"><div class="glass" style="height:240px;flex:none">${scenePic(r, 0, true)}</div><h1 style="font-size:28px;margin-top:22px">${T('Smacznego!', 'Enjoy!')}</h1><p class="sub num">${T('Całkowity czas', 'Total time')}: ${mmss(brew.total)}</p></div>${usedBox()}<div class="stack">${r.m === 'cupping' || r.tea ? '' : `<button class="btn" data-a="ratebrew">${T('Oceń tę kawę', 'Rate this coffee')}</button>`}<button class="btn sec" data-a="donebrew">${T('Zakończ', 'Finish')}</button></div></div>`;
+  return `<div class="brew">${bar}<div class="prog" role="img" aria-label="${T('Etap', 'Step')} ${brew.i + 1} / ${r.s.length}">${r.s.map((x, i) => `<i class="${i < brew.i ? 'd' : i === brew.i ? 'c' : ''}"></i>`).join('')}</div><div class="clock ${brew.pausedAt ? 'paused' : ''}" id="clock">0:00</div><div class="glass">${scenePic(r, brew.i)}</div><div class="now"><h2 aria-live="assertive" class="${tr(s.x).length > 80 ? 'long' : ''}">${tr(s.x)}</h2><div class="left" id="left"></div>${stepHint(brew.r, brew.i) ? `<p class="hint">${stepHint(brew.r, brew.i)}</p>` : ''}</div><p class="next">${nx ? T('Potem: ', 'Next: ') + tr(nx.x) : T('To ostatni etap', 'This is the last step')}</p>
   <div class="ctl"><button class="ib" data-a="step" data-v="-1" ${brew.i ? '' : 'disabled'} aria-label="${T('Poprzedni etap', 'Previous step')}">${ic('prev')}</button><button class="ib" data-a="pause" aria-label="${brew.pausedAt ? T('Wznów', 'Resume') : T('Pauza', 'Pause')}">${ic(brew.pausedAt ? 'play' : 'pause')}</button><button class="btn" data-a="step" data-v="1">${nx ? T('Następny etap', 'Next step') : T('Gotowe', 'Done')}</button></div></div>`;
 }
 
 /* ---------- kopia zapasowa ---------- */
 function exportData() {
-  const json = JSON.stringify({app:'kawapol', v:1, saved:new Date().toISOString(), entries:db.entries, set:db.set, last:db.last, doses:db.doses, waters:db.waters, wc:db.wc, gear:db.gear, opt:db.opt, recipes:db.recipes, ...(native ? {} : {photos:Object.fromEntries([...PH.used()].filter(k => PH.mem[k]).map(k => [k, PH.mem[k].split(',')[1]]))})}), name = `kawapol-${nowLocal().slice(0, 10)}.json`;
+  const json = JSON.stringify({app:'kawapol', v:1, saved:new Date().toISOString(), entries:db.entries, set:db.set, last:db.last, doses:db.doses, waters:db.waters, wc:db.wc, gear:db.gear, opt:db.opt, recipes:db.recipes, shelf:db.shelf, mixes:db.mixes, grinds:db.grinds, ...(native ? {} : {photos:Object.fromEntries([...PH.used()].filter(k => PH.mem[k]).map(k => [k, PH.mem[k].split(',')[1]]))})}), name = `kawapol-${nowLocal().slice(0, 10)}.json`;
   if (native) return native.exportFile(name, json, JSON.stringify([...PH.used()]));
   const file = new File([json], name, {type:'application/json'});
   if (isIOS() && navigator.canShare && navigator.canShare({files:[file]})) return navigator.share({files:[file]}).catch(() => {});
@@ -449,13 +466,18 @@ async function importData(file) {
   try {
     const d = JSON.parse(await file.text()); if (d.app !== 'kawapol' || !Array.isArray(d.entries)) throw 0;
     const ok = d.entries.filter(e => e && typeof e.id === 'string' && typeof e.sid === 'string' && typeof e.date === 'string' && e.date && !isNaN(parseD(e.date)) && e.scores && typeof e.scores === 'object')
-      .map(e => migrate({...e, id:e.id.replace(/\W/g, ''), photo:typeof e.photo === 'string' && d.photos && d.photos[e.photo] ? e.photo.replace(/\W/g, '') : undefined, notes:e.notes || {}, desc:e.desc || {}, method:METHODS[e.method] ? e.method : 'other', scores:Object.fromEntries(Object.entries(e.scores).filter(([k, v]) => ATTRS[k] && Number.isInteger(v) && v > 0 && v < 10)), cur:String(e.cur || 'zł').replace(/[<>&"']/g, '').slice(0, 4), price:typeof e.price === 'number' ? e.price : null, pack:typeof e.pack === 'number' ? e.pack : null}));
+      .map(e => migrate({...e, id:e.id.replace(/\W/g, ''), bag:typeof e.bag === 'string' ? e.bag.replace(/\W/g, '') : undefined, blind:e.blind ? true : undefined, dup:Number.isInteger(e.dup) ? e.dup : undefined, waterV:e.waterV && typeof e.waterV === 'object' ? {mg:num0(e.waterV.mg), ca:num0(e.waterV.ca), kh:num0(e.waterV.kh)} : null, photo:typeof e.photo === 'string' && d.photos && d.photos[e.photo] ? e.photo.replace(/\W/g, '') : undefined, notes:e.notes || {}, desc:e.desc || {}, method:METHODS[e.method] ? e.method : 'other', scores:Object.fromEntries(Object.entries(e.scores).filter(([k, v]) => ATTRS[k] && Number.isInteger(v) && v > 0 && v < 10)), cur:String(e.cur || 'zł').replace(/[<>&"']/g, '').slice(0, 4), price:typeof e.price === 'number' ? e.price : null, pack:typeof e.pack === 'number' ? e.pack : null}));
     const ids = new Set(db.entries.map(e => e.id)), add = ok.filter(e => !ids.has(e.id));
-    for (const e of add) if (e.photo) for (const k of [e.photo, e.photo + '_t']) { const b = d.photos[k]; if (typeof b === 'string' && /^[A-Za-z0-9+/=]+$/.test(b)) PH.put(k, b); }
+    const S = (x, n = 120) => String(x ?? '').slice(0, n), haveB = new Set(db.shelf.map(b => b.id)), bags = (Array.isArray(d.shelf) ? d.shelf : []).filter(b => b && typeof b.id === 'string' && !haveB.has(b.id.replace(/\W/g, '')))
+      .map(b => ({id:b.id.replace(/\W/g, ''), st:['open', 'sealed', 'done'].includes(b.st) ? b.st : 'open', name:S(b.name), roastery:S(b.roastery), origin:S(b.origin), process:S(b.process), variety:S(b.variety), roastDate:/^\d{4}-\d\d-\d\d$/.test(b.roastDate) ? b.roastDate : '', price:num0(b.price), pack:num0(b.pack), left:num0(b.left), cur:S(b.cur || 'zł').replace(/[<>&"']/g, '').slice(0, 4), again:!!b.again, ts:num0(b.ts) || 0, photo:typeof b.photo === 'string' && d.photos && d.photos[b.photo] ? b.photo.replace(/\W/g, '') : undefined}));
+    db.shelf = db.shelf.concat(bags);
+    if (Array.isArray(d.mixes)) { const h = new Set(db.mixes.map(m => m.name)); d.mixes.filter(m => m && m.name && !h.has(m.name)).forEach(m => db.mixes.push({id:'m' + uid(), name:S(m.name, 60), mg:num0(m.mg), ca:num0(m.ca), kh:num0(m.kh)})); }
+    if (Array.isArray(d.grinds)) d.grinds.filter(g => g && g.v && !db.grinds.some(x => x.g === g.g && x.r === g.r && x.b === g.b)).slice(0, 300).forEach(g => db.grinds.push({g:S(g.g, 60), r:S(g.r, 40), b:S(g.b, 40), v:S(g.v, 40), n:S(g.n), ts:num0(g.ts) || 0}));
+    for (const e of [...add, ...bags]) if (e.photo) for (const k of [e.photo, e.photo + '_t']) { const b = d.photos[k]; if (typeof b === 'string' && /^[A-Za-z0-9+/=]+$/.test(b)) PH.put(k, b); }
     db.entries = db.entries.concat(add);
     if (Array.isArray(d.recipes)) { const have = new Set(db.recipes.map(r => r.id)), n = x => typeof x === 'number' && x > 0 ? x : null, st = x => String(x ?? '').slice(0, 2000);
-      d.recipes.filter(r => r && typeof r.id === 'string' && !have.has(r.id) && METHODS[r.m] && n(r.c) && n(r.w) && Array.isArray(r.s)).forEach(r => db.recipes.push({id:r.id.replace(/\W/g, ''), m:r.m, drink:DRINKS[r.drink] ? r.drink : null, out:!!r.out, name:st(r.name), c:r.c, w:r.w, milk:n(r.milk), temp:n(r.temp), gl:[0, 1, 2, 3, 4].includes(r.gl) ? r.gl : null, grind:st(r.grind), prep:st(r.prep), notes:st(r.notes), s:r.s.map(x => ({x:st(x && x.x), to:n(x && x.to), sec:n(x && x.sec), auto:!!(x && x.auto), ly:['e', 'mf', 'all'].includes(x && x.ly) ? x.ly : undefined}))})); }
-    if (d.gear && !anyGear() && !grinders().length) db.gear = {own:Object.fromEntries([...GEAR, 'prismo', 'frother'].map(k => [k, !!(d.gear.own || {})[k]])), grinders:(Array.isArray(d.gear.grinders) ? d.gear.grinders : []).map(g => ({id:uid(), name:String(g && g.name || '').slice(0, 60)})), def:null, steam:!!d.gear.steam, flow:!!d.gear.flow};
+      d.recipes.filter(r => r && typeof r.id === 'string' && !have.has(r.id) && METHODS[r.m] && n(r.c) && n(r.w) && Array.isArray(r.s)).forEach(r => db.recipes.push({id:r.id.replace(/\W/g, ''), m:r.m, drink:DRINKS[r.drink] ? r.drink : null, out:!!r.out, name:st(r.name), c:r.c, w:r.w, milk:n(r.milk), temp:n(r.temp), gl:[0, 1, 2, 3, 4].includes(r.gl) ? r.gl : null, grind:st(r.grind), prep:st(r.prep), notes:st(r.notes), s:r.s.map(x => ({x:st(x && x.x), to:n(x && x.to), sec:n(x && x.sec), auto:!!(x && x.auto), ly:['e', 'mf', 'all'].includes(x && x.ly) ? x.ly : undefined, sc:x && SCENES[r.m] && Object.hasOwn(SCENES[r.m], x.sc) ? x.sc : undefined}))})); }
+    if (d.gear && !anyGear() && !grinders().length) db.gear = {own:Object.fromEntries([...GEAR, 'prismo', 'frother', 'chasen', 'sitko'].map(k => [k, !!(d.gear.own || {})[k]])), grinders:(Array.isArray(d.gear.grinders) ? d.gear.grinders : []).map(g => ({id:uid(), name:String(g && g.name || '').slice(0, 60)})), def:null, steam:!!d.gear.steam, flow:!!d.gear.flow};
     if (Array.isArray(d.waters)) { const have = new Set(waters().map(w => w.id)); d.waters.filter(w => w && typeof w.id === 'string' && !have.has(w.id)).forEach(w => db.waters.push({id:w.id.replace(/\W/g, ''), name:String(w.name || '').slice(0, 60), mg:num0(w.mg), ca:num0(w.ca), kh:num0(w.kh)})); }
     toast(save() ? T(`Dodano oceny: ${add.length}`, `Ratings added: ${add.length}`) : T('Nie udało się zapisać', 'Could not save'));
   } catch (e) { toast(T('To nie jest kopia z KAWAPOL', 'This is not a KAWAPOL backup')); }
@@ -468,9 +490,9 @@ const SALTS = {
   ca:{ cacl2h2:[['Chlorek wapnia dwuwodny','Calcium chloride dihydrate'], .27262], cacl2:[['Chlorek wapnia bezwodny','Calcium chloride, anhydrous'], .36113], cacl2h6:[['Chlorek wapnia sześciowodny','Calcium chloride hexahydrate'], .18294] },
   kh:{ nahco3:[['Soda oczyszczona','Baking soda (sodium bicarbonate)'], .59567], khco3:[['Wodorowęglan potasu','Potassium bicarbonate'], .49985] }
 };
-const ION = {mg:['Magnez','Magnesium'], ca:['Wapń','Calcium'], kh:['Zasadowość (KH)','Alkalinity (KH)']};
+const ION = {mg:['Magnez','Magnesium'], ca:['Wapń','Calcium'], kh:['Zasadowość','Alkalinity']};
 const CAH = 2.4973, MGH = 4.1180;                                   // przeliczenie jonu na twardość jako CaCO3
-const KHU = {caco3:[1, ['mg CaCO₃/l','mg CaCO₃/l']], dkh:[17.848, ['°dKH','°dKH']], hco3:[.82022, ['mg HCO₃⁻/l','mg HCO₃⁻/l']]};
+const KHU = {caco3:[1, ['mg CaCO₃/l','mg CaCO₃/l']], dkh:[17.848, ['°dKH (wynik testu kropelkowego KH)','°dKH (KH drop test result)']], hco3:[.82022, ['mg HCO₃⁻/l','mg HCO₃⁻/l']]};
 const NORMS = {
   own:{n:['Własne wartości','My own values']},
   sca:{n:['SCA, nowsza','SCA, newer'], cah:112.5, kh:40, r:{cah:[50, 175], kh:[40, 70]}, d:['Twardość wapniowa 50–175, zasadowość 40–70 (cel 40), pH 6–8. Norma nie podaje celu dla twardości, więc liczę na środek zakresu.','Calcium hardness 50–175, alkalinity 40–70 (target 40), pH 6–8. There is no hardness target, so the middle of the range is used.']},
@@ -561,29 +583,32 @@ function waterView() {
   const on = [[true, T('Tak', 'Yes')], [false, T('Nie', 'No')]], N = NORMS[c.norm], ku = KHU[c.khu];
   const salt = x => `<div class="card fields"><label class="f"><span>${tr(ION[x])}</span><select class="i" data-ws="${x}.s"><option value="">${T('Nie dodaję', 'Not adding any')}</option>${Object.entries(SALTS[x]).map(([k, s]) => `<option value="${k}" ${c[x].s === k ? 'selected' : ''}>${tr(s[0])}</option>`).join('')}</select></label>${c[x].s ? `${seg(x + '.m', c[x].m, [['sol', T('Roztwór', 'Solution')], ['dry', T('Prosto do wody', 'Straight in')]])}${c[x].m === 'sol' ? inp(x + '.g', T('Gramy soli na litr roztworu', 'Grams of salt per litre of solution'), v(c[x].g)) : ''}<p class="hint" data-sh="${x}">${saltHint(x)}</p>` : ''}</div>`;
   const opt = k => `<option value="${k}" ${c.norm === k ? 'selected' : ''}>${tr(NORMS[k].n)}</option>`;
-  return head(T('Kalkulator wody', 'Water calculator'), T('Zrób wodę o wybranych parametrach', 'Make water to the numbers you choose'), {seed:61}) + `<div class="wrap">
+  return head(T('Kalkulator wody', 'Water calculator'), T('Zrób wodę o wybranych parametrach', 'Make water to the numbers you choose'), {seed:61}) + `<div class="wrap two water"><div>
   <h2>${T('Cel', 'Target')}</h2><div class="card fields">
     <label class="f"><span>${T('Norma lub przepis', 'Standard or recipe')}</span><select class="i" data-ws="norm">${opt('own')}<optgroup label="SCA">${opt('sca')}${opt('scaa')}</optgroup><optgroup label="Barista Hustle">${Object.keys(NORMS).filter(k => NORMS[k].bh).map(opt).join('')}</optgroup></select></label>
-    ${c.norm === 'own' ? `<div class="g3">${inp('t.mg', T('Magnez', 'Magnesium'), v(c.t.mg))}${inp('t.ca', T('Wapń', 'Calcium'), v(c.t.ca))}${inp('t.kh', 'KH', v(c.t.kh))}</div><p class="hint">${T('Magnez i wapń w mg/l, zasadowość (KH) w mg/l jako CaCO₃.', 'Magnesium and calcium in mg/l, alkalinity (KH) in mg/l as CaCO₃.')}</p>` : N.bh ? `<p class="hint">${T('Twardość ogólna', 'Total hardness')} ${nf(N.gh)}, ${T('zasadowość', 'alkalinity')} ${nf(N.kh)} ${T('mg/l jako CaCO₃.', 'mg/l as CaCO₃.')}</p><div class="f"><span>${T('Twardość z', 'Hardness from')}</span>${seg('split', c.split, [['mg', T('Magnezu', 'Magnesium')], ['half', T('Pół na pół', 'Half and half')], ['ca', T('Wapnia', 'Calcium')]])}</div>` : `<p class="hint">${tr(N.d)}</p>`}
+    ${c.norm === 'own' ? `<div class="g3">${inp('t.mg', T('Magnez', 'Magnesium'), v(c.t.mg))}${inp('t.ca', T('Wapń', 'Calcium'), v(c.t.ca))}${inp('t.kh', T('Zasadowość', 'Alkalinity'), v(c.t.kh))}</div><p class="hint">${T('Magnez i wapń w mg/l, zasadowość w mg/l jako CaCO₃.', 'Magnesium and calcium in mg/l, alkalinity in mg/l as CaCO₃.')}</p>` : N.bh ? `<p class="hint">${T('Twardość ogólna', 'Total hardness')} ${nf(N.gh)}, ${T('zasadowość', 'alkalinity')} ${nf(N.kh)} ${T('mg/l jako CaCO₃.', 'mg/l as CaCO₃.')}</p><div class="f"><span>${T('Twardość z', 'Hardness from')}</span>${seg('split', c.split, [['mg', T('Magnezu', 'Magnesium')], ['half', T('Pół na pół', 'Half and half')], ['ca', T('Wapnia', 'Calcium')]])}</div>` : `<p class="hint">${tr(N.d)}</p>`}
     ${inp('l', T('Ile litrów zrobić', 'Litres to make'), v(c.l))}</div>
   <h2>${T('Z czego robisz wodę', 'What you make it from')}</h2>
   <div class="stack"><div class="card fields"><div class="sw"><span>${T('Kranowa, filtrowana lub butelkowana', 'Tap, filtered or bottled')}</span>${seg('tap', c.tap, on)}</div>
     ${c.tap ? `<div class="pick">${waters().map(x => `<button data-a="wpick" data-id="${x.id}" data-wn="${x.id}" aria-pressed="${x === w}">${esc(x.name || T('Bez nazwy', 'Unnamed'))}</button>`).join('')}</div><button class="add" style="margin-top:6px" data-a="wadd">${ic('plus')}${T('Dodaj wodę', 'Add water')}</button>
     ${w ? `${inp('w.name', T('Nazwa', 'Name'), w.name, {text:1, ph:T('np. kran w domu', 'e.g. home tap')})}<div class="g2">${inp('w.mg', T('Magnez, mg/l', 'Magnesium, mg/l'), v(w.mg))}${inp('w.ca', T('Wapń, mg/l', 'Calcium, mg/l'), v(w.ca))}</div>
-    <div class="g2">${inp('w.kh', T('Zasadowość (KH)', 'Alkalinity (KH)'), w.kh == null ? '' : v(w.kh / ku[0]))}<label class="f"><span>${T('Jednostka KH', 'KH unit')}</span><select class="i" data-ws="khu">${Object.entries(KHU).map(([k, u]) => `<option value="${k}" ${c.khu === k ? 'selected' : ''}>${tr(u[1])}</option>`).join('')}</select></label></div>
+    <div class="g2">${inp('w.kh', T('Zasadowość', 'Alkalinity'), w.kh == null ? '' : v(w.kh / ku[0]))}<label class="f"><span>${T('Jednostka zasadowości', 'Alkalinity unit')}</span><select class="i" data-ws="khu">${Object.entries(KHU).map(([k, u]) => `<option value="${k}" ${c.khu === k ? 'selected' : ''}>${tr(u[1])}</option>`).join('')}</select></label></div>
     <p class="hint">${T('Wartości znajdziesz na stronie wodociągów, na etykiecie butelki albo zmierzysz testem kropelkowym. Na etykietach zasadowość to zwykle wodorowęglany (HCO₃⁻).', 'Find the values on your water supplier’s site, on the bottle label or with a drop test. Labels usually list alkalinity as bicarbonate (HCO₃⁻).')}</p><button class="add" data-a="wdel">${ic('x')}${T('Usuń tę wodę', 'Delete this water')}</button>` : ''}` : ''}</div>
   <div class="card sw"><span>${T('Destylowana lub demineralizowana', 'Distilled or deionised')}</span>${seg('dist', c.dist, on)}</div>
   ${salt('mg')}${salt('ca')}${salt('kh')}</div>
-  <h2>${T('Odmierz', 'Measure out')}</h2><div class="card" id="wr">${waterResult()}</div>
-  <ul class="dots" style="margin-top:18px"><li>${T('Używaj tylko soli spożywczych i wody nadającej się do picia.', 'Use only food-grade salts and water that is safe to drink.')}</li><li>${T('Sprawdź na opakowaniu, jaką masz sól. Forma dwuwodna i bezwodna mają różną ilość minerału.', 'Check the package for the exact salt. Dihydrate and anhydrous forms contain different amounts of mineral.')}</li><li>${T('Trzymaj roztwór wapnia i roztwór sody w osobnych butelkach, bo razem mogą wytrącić osad.', 'Keep the calcium and soda solutions in separate bottles: together they can form a deposit.')}</li><li>${T('pH nie jest tu liczone. Zmierz je osobno, jeśli chcesz sprawdzić normę.', 'pH is not calculated here. Measure it separately if you want to check the standard.')}</li></ul></div>`;
+</div><div class="side"><h2>${T('Odmierz', 'Measure out')}</h2><div class="card" id="wr">${waterResult()}</div>
+  <button class="btn sec" style="margin-top:12px" id="mixb" data-a="mixsave" ${mixOk() ? '' : 'disabled'}>${T('Zapisz tę wodę do wyboru', 'Save this water for later')}</button>
+  ${db.mixes.length ? `<h2>${T('Zapisane mieszanki', 'Saved mixes')}</h2><ul class="card ml">${db.mixes.map(m => `<li><span><b style="white-space:normal;font-size:16px">${esc(m.name)}</b><small class="sub" style="display:block">${waterPar(m)} mg/l</small></span><button class="ib" data-a="mixdel" data-id="${m.id}" aria-label="${T('Usuń', 'Delete')}: ${esc(m.name)}">${ic('x')}</button></li>`).join('')}</ul>` : ''}
+  <ul class="dots" style="margin-top:18px"><li>${T('Używaj tylko soli spożywczych i wody nadającej się do picia.', 'Use only food-grade salts and water that is safe to drink.')}</li><li>${T('Sprawdź na opakowaniu, jaką masz sól. Forma dwuwodna i bezwodna mają różną ilość minerału.', 'Check the package for the exact salt. Dihydrate and anhydrous forms contain different amounts of mineral.')}</li><li>${T('Trzymaj roztwór wapnia i roztwór sody w osobnych butelkach, bo razem mogą wytrącić osad.', 'Keep the calcium and soda solutions in separate bottles: together they can form a deposit.')}</li><li>${T('pH nie jest tu liczone. Zmierz je osobno, jeśli chcesz sprawdzić normę.', 'pH is not calculated here. Measure it separately if you want to check the standard.')}</li></ul></div></div>`;
 }
+const mixOk = () => { const c = wc(), w = curWater(); return !!(c.l && (c.tap || c.dist) && !(c.tap && (!w || [w.mg, w.ca, w.kh].some(x => x == null))) && !(c.norm === 'own' && ['mg', 'ca', 'kh'].some(x => c.t[x] == null)) && !calcWater(c, w).bad); };
 function waterRedraw() { save(); const y = scrollY; render(); scrollTo(0, y); }
 function waterInput(t) {
   const p = t.dataset.wi, c = wc(), w = curWater();
   if (p === 'w.name') { w.name = t.value.slice(0, 60); const b = $(`[data-wn="${w.id}"]`); if (b) b.textContent = w.name || T('Bez nazwy', 'Unnamed'); }
   else { const n = dec(t.value); if (p === 'w.kh') w.kh = n == null ? null : n * KHU[c.khu][0]; else if (p.startsWith('w.')) w[p.slice(2)] = n; else wcSet(p, n); }
   for (const x of ['mg', 'ca', 'kh']) { const h = $(`[data-sh="${x}"]`); if (h) h.textContent = saltHint(x); }
-  $('#wr').innerHTML = waterResult(); clearTimeout(saveT); saveT = setTimeout(save, 250);
+  $('#wr').innerHTML = waterResult(); $('#mixb').disabled = !mixOk(); clearTimeout(saveT); saveT = setTimeout(save, 250);
 }
 
 /* ---------- zdarzenia ---------- */
@@ -591,11 +616,11 @@ const ACT = {
   ...ACT2,
   back, tab:d => tab(d.v), go:d => go(d.v, d.id ? {id:d.id} : {}), close:closeLayer,
   yes() { const f = onYes; closeLayer(); f(); },
-  dose(d) { const r = rec(d.id), st = ['espresso', 'cupping', 'milk'].includes(r.m) ? .5 : 1; setDose(d.id, doseOf(r) + st * d.v); },
+  dose(d) { const r = rec(d.id), st = ['espresso', 'cupping', 'milk', 'tea'].includes(r.m) ? .5 : 1; setDose(d.id, doseOf(r) + st * d.v); },
   doserst(d) { setDose(d.id, rec(d.id).c); },
   startbrew:d => startBrew(d.id), begin, step:d => step(+d.v), pause:togglePause,
   donebrew() { endBrew(); pop(); },
-  ratebrew() { const r = brew.r; endBrew(); stack.pop(); guardDraft(() => { newDraft('single', {method:r.m, recipe:baseId(r.id), ...setupOf(r)}); go('form'); }); if ($('#layer').firstChild) render(); },
+  ratebrew() { const r = brew.r, bagId = brew.bag; endBrew(); stack.pop(); guardDraft(() => { newDraft('single', {method:r.m, recipe:baseId(r.id), ...setupOf(r)}); const b = bagOf(bagId); if (b) { fillBag(db.draft.coffees[0], b); save(); } go('form'); }); if ($('#layer').firstChild) render(); },
   newrate(d) { guardDraft(() => { openC = 0; newDraft(d.v); go('form'); }); }, cont() { openC = -1; go('form'); },
   score(d, b) {
     const s = b.parentNode, a = s.dataset.s, i = +s.dataset.c, c = db.draft.coffees[i], v = +d.v;

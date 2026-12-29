@@ -272,3 +272,9 @@ td,th{padding:10px 10px 10px 0;border-bottom:1px solid var(--latte);vertical-ali
 @media(min-width:900px){.scroller{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr))} .scroller .meth{width:auto} .tri{grid-template-columns:repeat(3,1fr)} body:is([data-v=gear],[data-v=bag]) .wrap{max-width:800px;margin:0 auto} body:is([data-v=gear],[data-v=bag]) :is(.top h1,.top p){max-width:720px;margin-left:auto;margin-right:auto} .form>div>h2:first-of-type{margin-top:6px}}
 .now h2.long{font-size:19.5px}
 .brew .next{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden} @media(max-height:760px){.brew .now+.next{-webkit-line-clamp:1}}
+
+/* 1.8 */
+.yl{margin:0 0 6px;font-size:14px;color:var(--ink);font-weight:600} .sg:empty{display:none} .sg>*+*{margin-top:8px} .sg .card{background:var(--milk);padding:10px 12px}
+.invc{font-size:26px;font-weight:700;letter-spacing:.06em;text-align:center;margin:14px 0;user-select:all} .rt+.sort{margin-top:0}
+@media(min-width:900px){body:is([data-v=account],[data-v=cat],[data-v=shared]) .wrap{max-width:800px;margin:0 auto} body:is([data-v=account],[data-v=cat],[data-v=shared]) :is(.top h1,.top p){max-width:720px;margin-left:auto;margin-right:auto} body[data-v=cats] .sort{max-width:640px} body[data-v=cats] .wrap>.btn{width:auto}}
+.cup.ph b{min-width:22px;width:auto;padding:0 5px}

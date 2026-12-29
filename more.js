@@ -245,11 +245,11 @@ const PH = {
   async init() { if (native) return; const k = await PH.tx('readonly', s => s.getAllKeys()), v = await PH.tx('readonly', s => s.getAll()); if (k && k.length) { k.forEach((x, i) => PH.mem[x] = v[i]); if (['home', 'ranking', 'entry', 'shelf', 'bag'].includes(cur().v)) render(); } },
   url(id, th) { const k = id + (th ? '_t' : ''); return native ? 'https://photos.kawapol.invalid/' + k + '.jpg' : PH.mem[k] || PH.mem[id] || ''; },
   put(k, b64) { if (native) return native.savePhoto(k, b64); PH.mem[k] = 'data:image/jpeg;base64,' + b64; PH.tx('readwrite', s => s.put(PH.mem[k], k)); return true; },
-  used() { const u = new Set(); [...db.entries, ...(db.draft ? [...db.draft.coffees, ...(db.draft.blind ? db.draft.blind.list : [])] : []), ...db.shelf, ...(db.bdraft ? [db.bdraft] : [])].forEach(e => { if (e.photo) { u.add(e.photo); u.add(e.photo + '_t'); } }); return u; },
+  used() { const u = new Set(); [...db.entries, ...(db.draft ? [...db.draft.coffees, ...(db.draft.blind ? db.draft.blind.list : [])] : []), ...db.shelf, ...(db.bdraft ? [db.bdraft] : []), ...Object.keys(net.cats).map(k => ({photo:'k' + k}))].forEach(e => { if (e.photo) { u.add(e.photo); u.add(e.photo + '_t'); } }); return u; },
   /* usuwa pliki, do których nie prowadzi żadna ocena ani szkic */
   gc() { const u = PH.used(); if (native) return native.keepPhotos(JSON.stringify([...u])); Object.keys(PH.mem).filter(k => !u.has(k)).forEach(k => { delete PH.mem[k]; PH.tx('readwrite', s => s.delete(k)); }); }
 };
-const shrink = (img, max) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .82).split(',')[1]; };
+const shrink = (img, max, q = .82) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q).split(',')[1]; };
 async function addPhoto(file, i) {
   const c = i === 'bag' ? db.bdraft : db.draft && db.draft.coffees[i], u = URL.createObjectURL(file); if (!c) return;
   try {

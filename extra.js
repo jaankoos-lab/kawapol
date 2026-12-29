@@ -9,7 +9,7 @@ const bagsOn = () => db.shelf.filter(b => b.st !== 'done').sort((a, b) => (a.st 
 const curBag = () => { const b = bagOf(opt().bag); return b && b.st !== 'done' ? b : null; };
 const offRoast = b => b.roastDate && daysBetween(b.roastDate, today()) >= 0 ? daysBetween(b.roastDate, today()) : null;
 const bagInfo = b => [offRoast(b) != null && T(`${plDays(offRoast(b))} od palenia`, `${plDays(offRoast(b))} off roast`), b.left != null && T('zostało ', 'left: ') + uCoffee(b.left)].filter(Boolean).join(' · ');
-const fillBag = (c, b) => { BAGF.forEach(k => { if (b[k] != null && b[k] !== '') c[k] = b[k]; else delete c[k]; }); c.bag = b.id; return c; };
+const fillBag = (c, b) => { BAGF.forEach(k => { if (b[k] != null && b[k] !== '') c[k] = b[k]; else delete c[k]; }); c.bag = b.id; delete c.cat; delete c.pub; return c; };
 const sameCoffee = (a, b) => ['name', 'roastery', 'origin', 'process'].every(k => String(a[k] || '').trim().toLowerCase() === String(b[k] || '').trim().toLowerCase());
 /* ocenione kawy, których nie ma jeszcze na półce */
 const unshelved = () => { const o = []; [...db.entries].sort(newest).forEach(e => { if (!(e.bag && bagOf(e.bag)) && !db.shelf.some(b => sameCoffee(b, e)) && !o.some(x => sameCoffee(x, e))) o.push(e); }); return o; };
@@ -22,7 +22,7 @@ function shelfView() {
   ${db.shelf.length ? '' : `<div class="empty">${ic('shelf')}<h2>${T('Półka jest pusta', 'Your shelf is empty')}</h2><p>${T('Dodaj torebkę raz, a potem wybieraj ją przy parzeniu i ocenianiu. Aplikacja policzy dni od palenia i ile gramów zostało.', 'Add a bag once, then pick it when you brew or rate. The app tracks days off roast and how many grams are left.')}</p></div>`}
   ${g(T('Otwarte', 'Open'), 'open')}${g(T('Zapas', 'Unopened'), 'sealed')}${g(T('Skończone', 'Finished'), 'done')}
   <div class="btns"><button class="btn" data-a="newbag">${ic('plus').replace('<svg', '<svg width="20" height="20"')}${T('Dodaj kawę', 'Add a coffee')}</button></div>
-  ${n ? `<button class="btn sec" style="margin-top:10px" data-a="bagfrom">${T('Dodaj z ocenionych kaw', 'Add from rated coffees')}</button>` : ''}</div>`;
+  ${n ? `<button class="btn sec" style="margin-top:10px" data-a="bagfrom">${T('Dodaj z ocenionych kaw', 'Add from rated coffees')}</button>` : ''}${NET.on() ? `<button class="btn sec" style="margin-top:10px" data-a="go" data-v="cats">${T('Baza kaw znajomych', 'Friends’ coffee library')}</button>` : ''}</div>`;
 }
 function bagView(s) {
   const b = bagOf(s.id); if (!b) return '';
@@ -44,17 +44,17 @@ function bagEditView() {
   const nm = g => g == null ? '' : nf(doseIn(g), 2).replace(/\s/g, '');
   return head(bagOf(b.id) ? T('Edycja kawy', 'Edit coffee') : T('Nowa kawa na półce', 'New coffee on the shelf'), T('Zapisuje się na bieżąco jako szkic', 'Saved as a draft as you go'), {seed:29}) + `<div class="wrap">
   ${['roastery', 'origin'].map(k => `<datalist id="dl-${k}">${uniq(k).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`).join('')}<datalist id="dl-process">${PROC.map(x => `<option value="${x}">`).join('')}</datalist>
-  <div class="card fields">${inp('name', T('Nazwa kawy', 'Coffee name'), {ph:T('jak na opakowaniu', 'as on the bag')})}${inp('roastery', T('Palarnia', 'Roastery'), {list:'dl-roastery'})}${inp('origin', T('Pochodzenie', 'Origin'), {list:'dl-origin', ph:T('np. Etiopia, Guji', 'e.g. Ethiopia, Guji')})}
+  <div class="card fields">${inp('name', T('Nazwa kawy', 'Coffee name'), {ph:T('jak na opakowaniu', 'as on the bag')})}${sugBox(b, 'bag')}${inp('roastery', T('Palarnia', 'Roastery'), {list:'dl-roastery'})}${inp('origin', T('Pochodzenie', 'Origin'), {list:'dl-origin', ph:T('np. Etiopia, Guji', 'e.g. Ethiopia, Guji')})}
   <div class="g2">${inp('process', T('Obróbka', 'Process'), {list:'dl-process', ph:T('np. Washed', 'e.g. Washed')})}${inp('variety', T('Rodzaj', 'Variety'), {ph:T('np. Bourbon', 'e.g. Bourbon')})}</div>
   ${inp('roastDate', T('Data palenia', 'Roast date'), {type:'date', max:today()})}
   <div class="g2">${inp('pack', T('Waga opakowania', 'Bag weight') + ` (${u})`, {dec:1, val:nm(b.pack), ph:u === 'oz' ? '12' : '250'})}${inp('price', T('Cena', 'Price') + ` (${b.cur || db.set.cur})`, {dec:1})}</div>
   <div class="f"><span>${T('Stan', 'Status')}</span><div class="seg">${[['open', T('Otwarta', 'Open')], ['sealed', T('Zamknięta', 'Unopened')]].map(([k, n]) => `<button data-a="bdst" data-v="${k}" aria-pressed="${b.st === k}">${n}</button>`).join('')}</div></div>
-  ${photoBox(b, 'bag')}</div>
+  ${photoBox(b, 'bag')}${pubBox(b, 'bag')}</div>
   <p class="err" id="err" role="alert" style="margin-top:14px"></p>
   <div class="btns"><button class="btn sec" data-a="bdiscard">${T('Odrzuć', 'Discard')}</button><button class="btn" data-a="bsave">${T('Zapisz', 'Save')}</button></div></div>`;
 }
 const PROC = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet hulled'];
-const newBag = (o = {}) => ({id:'b' + uid(), st:'open', cur:db.set.cur, ts:Date.now(), ...o});
+const newBag = (o = {}) => ({id:'b' + uid(), st:'open', cur:db.set.cur, ts:Date.now(), ...(NET.on() ? {pub:true} : {}), ...o});
 const bagSelect = (c, i) => { const l = bagsOn(), b = bagOf(c.bag); if (b && !l.includes(b)) l.push(b); return !l.length ? '' : `<label class="f"><span>${T('Z mojej półki', 'From my shelf')}</span><select class="i" data-bagsel="${i}"><option value="">${T('Wpiszę ręcznie', 'I will type it in')}</option>${l.map(x => `<option value="${x.id}" ${x.id === c.bag ? 'selected' : ''}>${esc(coffeeName(x))}${x.roastery && x.name ? ', ' + esc(x.roastery) : ''}</option>`).join('')}</select></label>`; };
 
 /* ---------- pamięć ustawienia młynka ---------- */
@@ -107,10 +107,10 @@ function fltPass(e) {
   const hay = low([e.name, e.roastery, e.origin, e.process, e.variety, e.grinder, e.waterName, tr(METHODS[e.method]), ...Object.values(e.notes || {}), ...Object.values(e.desc || {}).flat().map(k => KEYMAP[k] ? tr(KEYMAP[k]) : '')].join(' '));
   return q.every(w => hay.includes(w));
 }
-const fltCount = () => { const n = db.entries.filter(fltPass).length; return n === db.entries.length ? '' : T(`Pasuje ${n} z ${db.entries.length}.`, `${n} of ${db.entries.length} match.`) + ` <button class="lnk" data-a="fltclear">${T('Wyczyść filtry', 'Clear filters')}</button>`; };
+const fltCount = () => { const L = rkSrc(), n = L.filter(fltPass).length; return n === L.length ? '' : T(`Pasuje ${n} z ${L.length}.`, `${n} of ${L.length} match.`) + ` <button class="lnk" data-a="fltclear">${T('Wyczyść filtry', 'Clear filters')}</button>`; };
 function fltBox() {
   const N = {country:T('Kraj', 'Country'), process:T('Obróbka', 'Process'), roastery:T('Palarnia', 'Roastery'), method:T('Metoda', 'Method'), grinder:T('Młynek', 'Grinder')};
-  const sels = Object.keys(FLT).map(k => { const m = new Map(); db.entries.forEach(e => { const v = FLT[k](e); if (v && !m.has(low(v))) m.set(low(v), v); }); const l = [...m.values()].sort((a, b) => a.localeCompare(b)); return l.length ? `<label class="f"><span>${N[k]}</span><select class="i" data-flt="${k}"><option value="">${T('Wszystkie', 'All')}</option>${l.map(v => `<option value="${esc(v)}" ${low(flt[k]) === low(v) ? 'selected' : ''}>${esc(k === 'method' ? tr(METHODS[v]) : v)}</option>`).join('')}</select></label>` : ''; }).join('');
+  const sels = Object.keys(FLT).map(k => { const m = new Map(); rkSrc().forEach(e => { const v = FLT[k](e); if (v && !m.has(low(v))) m.set(low(v), v); }); const l = [...m.values()].sort((a, b) => a.localeCompare(b)); return l.length ? `<label class="f"><span>${N[k]}</span><select class="i" data-flt="${k}"><option value="">${T('Wszystkie', 'All')}</option>${l.map(v => `<option value="${esc(v)}" ${low(flt[k]) === low(v) ? 'selected' : ''}>${esc(k === 'method' ? tr(METHODS[v]) : v)}</option>`).join('')}</select></label>` : ''; }).join('');
   return `<div class="sort"><input class="i" type="search" data-flt="q" value="${esc(flt.q)}" placeholder="${T('Szukaj: nazwa, nuta, palarnia…', 'Search: name, note, roastery…')}" aria-label="${T('Szukaj', 'Search')}" autocomplete="off"><button class="btn sec sm fb" data-a="fltopen" aria-expanded="${fltOpen}">${T('Filtry', 'Filters')}${fltN() ? ` (${fltN()})` : ''}</button></div>${fltOpen ? `<div class="card fgrid">${sels}</div>` : ''}<p class="sub" id="fc" style="margin:0 4px 12px">${fltCount()}</p>`;
 }
 
@@ -158,7 +158,7 @@ function blindView() {
 }
 function blStart() {
   const list = blOk(), n = list.length + (bl.dup ? 1 : 0), {mode, dup, map} = bl;
-  guardDraft(() => { newDraft('cupping'); db.draft.coffees = Array.from({length:n}, newCoffee); db.draft.blind = {mode, dup, list, map:mode === 'helper' ? map : null}; bl = null; openC = -1; save(); stack = [{v:'home'}, {v:'rate'}, {v:'form'}]; render(); scrollTo(0, 0); });
+  guardDraft(() => { newDraft('cupping'); db.draft.coffees = Array.from({length:n}, newCoffee); db.draft.coffees.forEach(c => delete c.pub); db.draft.blind = {mode, dup, list, map:mode === 'helper' ? map : null}; bl = null; openC = -1; save(); stack = [{v:'home'}, {v:'rate'}, {v:'form'}]; render(); scrollTo(0, 0); });
 }
 const blindBox = d => `<div class="card"><div class="row"><span class="mi">${ic('eye')}</span><div class="grow"><div class="ttl">${T('Nazwy są zakryte', 'The names are hidden')}</div><div class="sub">${T(`Miseczki do oceny: ${d.coffees.map((_, i) => LET(i)).join(', ')}. Oceń każdą cechę po kolei, a na dole ekranu odkryjesz nazwy.`, `Bowls to score: ${d.coffees.map((_, i) => LET(i)).join(', ')}. Score each attribute in turn, then reveal the names at the bottom of the screen.`)}</div></div></div></div>`;
 function blReveal() {
@@ -234,6 +234,7 @@ Object.assign(ACT2, {
   bdiscard() { confirmBox(T('Odrzucić zmiany?', 'Discard changes?'), T('Tego nie da się cofnąć.', 'This cannot be undone.'), T('Odrzuć', 'Discard'), () => { db.bdraft = null; save(); PH.gc(); pop(); }); },
   bsave() {
     const b = db.bdraft, old = bagOf(b.id); if (!(b.name || b.roastery || b.origin)) { $('#err').textContent = T('Wpisz nazwę, palarnię albo pochodzenie.', 'Add a name, roastery or origin.'); return; }
+    if (askSimilar(b)) return; delete b.simOk;
     if (!old) b.left = b.pack ?? null; else if (old.pack !== b.pack) b.left = b.pack == null ? null : Math.max(0, b.pack - ((old.pack ?? b.pack) - (old.left ?? old.pack ?? b.pack)));
     const prev = db.shelf; db.shelf = db.shelf.filter(x => x.id !== b.id).concat(b); db.bdraft = null;
     if (!save()) { db.shelf = prev; db.bdraft = b; $('#err').textContent = T('Nie udało się zapisać. Sprawdź wolne miejsce w telefonie.', 'Could not save. Check free space on your phone.'); return; }

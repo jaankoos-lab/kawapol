@@ -155,10 +155,10 @@ function grains(px, on) {
     o.push(`<path d="M${[0, 1, 2, 3, 4].map(k => { const t = a + k * 1.257, z = q * (.72 + rnd() * .4); return (cx + Math.cos(t) * z).toFixed(1) + ' ' + (cy + Math.sin(t) * z).toFixed(1); }).join('L')}z"/>`); }
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="${on ? '#4a2b1c' : '#a58670'}">${o.join('')}</g></svg>`;
 }
-function grindSheet(v) {
-  const lo = Math.floor(v), hi = Math.ceil(v), on = i => i === lo || i === hi, a = GRINDS[lo], b = GRINDS[hi];
-  const nm = lo === hi ? tr(a.n) : T('Między: ', 'Between: ') + tr(a.n).toLowerCase() + T(' a ', ' and ') + tr(b.n).toLowerCase();
-  layer(`<h2>${nm}</h2><p>${lo === hi ? T('Zmielona kawa powinna wyglądać ', 'Ground coffee should look ') + tr(a.like) + '. ' + tr(a.feel) : T(`Trochę grubsze niż „${tr(a.like)}”, ale drobniejsze niż „${tr(b.like)}”.`, `A bit coarser than “${tr(a.like)}”, but finer than “${tr(b.like)}”.`)}</p>
+function grindSheet(v, rg) {
+  const lo = rg ? rg[0] : Math.floor(v), hi = rg ? rg[1] : Math.ceil(v), on = i => i >= lo && i <= hi, a = GRINDS[lo], b = GRINDS[hi];
+  const nm = hi - lo > 1 ? T('Od: ', 'From: ') + tr(a.n).toLowerCase() + T(' do: ', ' to: ') + tr(b.n).toLowerCase() : lo === hi ? tr(a.n) : T('Między: ', 'Between: ') + tr(a.n).toLowerCase() + T(' a ', ' and ') + tr(b.n).toLowerCase();
+  layer(`<h2>${nm}</h2><p>${lo === hi ? T('Zmielona kawa powinna wyglądać ', 'Ground coffee should look ') + tr(a.like) + '. ' + tr(a.feel) : rg ? T(`Od „${tr(a.like)}” do „${tr(b.like)}”.`, `From “${tr(a.like)}” to “${tr(b.like)}”.`) : T(`Trochę grubsze niż „${tr(a.like)}”, ale drobniejsze niż „${tr(b.like)}”.`, `A bit coarser than “${tr(a.like)}”, but finer than “${tr(b.like)}”.`)}</p>
   <ul class="grs">${GRINDS.map((g, i) => `<li class="${on(i) ? 'on' : ''}">${grains(g.px, on(i))}<div><b>${tr(g.n)}</b><span>${tr(g.like)}</span></div></li>`).join('')}</ul>
   <p class="hint">${T('Rysunki pokazują różnice między stopniami, a nie prawdziwą wielkość.', 'The drawings show the difference between sizes, not actual size.')}</p>
   <h3 class="gh">${T('A potem spróbuj', 'Then taste it')}</h3><ul class="dots"><li>${T('Kwaśno i wodniście: następnym razem zmiel drobniej.', 'Sour and watery: grind finer next time.')}</li><li>${T('Gorzko i cierpko: zmiel grubiej.', 'Bitter and drying: grind coarser.')}</li></ul>
@@ -298,7 +298,7 @@ const today = () => nowLocal().slice(0, 10);
 const newest = (a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0);
 
 const ACT2 = {
-  grind(d) { grindSheet(+d.v); },
+  grind(d) { grindSheet(+d.v, d.r && d.r.split('-').map(Number)); },
   grindart() { const b = cur().v === 'brew'; closeLayer(); if (b) endBrew(), stack.pop(); go('article', {id:'grinders'}); },
   addgrinder() { const id = uid(); gear().grinders.push({id, name:''}); keepRender(); const n = $$('[data-grinder]').pop(); if (n) n.focus(); },
   rmgrinder(d) { gear().grinders.splice(+d.i, 1); keepRender(); },

@@ -1,6 +1,6 @@
 /* Rysunki do etapów parzenia. Każdy etap ma kod sceny (sc), a scena jest rysowana z prostych części.
    Elementy .lv przesuwają się razem z postępem etapu: data-a i data-b to przesunięcie na początku i na końcu. */
-const SCN = {L:'#a98a66', W:'#b4d8e6', C:'url(#kf)', M:'#fffdf8', G:'#fffaf3', D:'#4a2c1f', S:'#cdbfae', S2:'#a99a88', R:'#a23b2a', P:'#ead9c2'};
+const SCN = {L:'#a98a66', W:'#b4d8e6', C:'url(#kf)', M:'#fffdf8', G:'#fffaf3', D:'#4a2c1f', S:'#cdbfae', S2:'#a99a88', R:'#a23b2a', P:'#ead9c2', F:'#5a3420'};
 const svgA = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
 const DR = {
   n:0,
@@ -13,8 +13,8 @@ const DR = {
     return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${o.bg || SCN.G}"/><g clip-path="url(#${id})">${o.under || ''}${DR.live(em(a), em(b), `<rect x="0" y="${y0}" width="320" height="${H + 30}" fill="${col}"/>${o.foam ? `<rect x="0" y="${y0 - 5}" width="320" height="${o.foam}" fill="${o.fc || '#e7cda8'}"/>` : ''}`)}${o.in || ''}</g>${DR.p(d)}`;
   },
   kettle:(x, y, y2, col = SCN.W) => `${DR.flow(x, y + 1, y2, col)}<g transform="translate(${x} ${y})"><path d="M0 0C3-11 11-5 16 3L25 13" ${svgA} stroke="${SCN.D}" stroke-width="5"/><path d="M49-19c14-4 22 10 11 20" ${svgA} stroke="${SCN.D}" stroke-width="4"/><path d="M20-10L46-22L58 6L31 19z" fill="${SCN.D}" stroke="${SCN.D}" stroke-width="4" stroke-linejoin="round"/><circle cx="31" cy="-19" r="3" fill="${SCN.D}"/></g>`,
-  flow:(x, y, y2, col = SCN.W, w = 4) => y2 <= y ? '' : `<path d="M${x} ${y}V${y2}" stroke="${col === SCN.C ? '#5a3420' : col}" stroke-width="${w}" stroke-linecap="round"/><path class="fl" d="M${x} ${y}V${y2}" stroke="#fff" opacity=".45" stroke-width="${w / 2.6}"/>`,
-  drip:(x, y) => [0, 11, 22].map(i => `<circle cx="${x}" cy="${y + i}" r="${2.2}" fill="#5a3420"/>`).join(''),
+  flow:(x, y, y2, col = SCN.W, w = 4) => y2 <= y ? '' : `<path d="M${x} ${y}V${y2}" stroke="${col === SCN.C ? SCN.F : col}" stroke-width="${w}" stroke-linecap="round"/><path class="fl" d="M${x} ${y}V${y2}" stroke="#fff" opacity=".45" stroke-width="${w / 2.6}"/>`,
+  drip:(x, y) => [0, 11, 22].map(i => `<circle cx="${x}" cy="${y + i}" r="${2.2}" fill="${SCN.F}"/>`).join(''),
   scale:t => `${DR.r(38, 187, 134, 15, SCN.D, 5)}${t ? `<rect x="80" y="189.500" width="50" height="10" rx="3" fill="#f5ece0"/><text x="105" y="198" text-anchor="middle" class="sc">${t}</text>` : ''}`,
   ground:() => `<path d="M30 188H180" stroke="${SCN.P}" stroke-width="4" stroke-linecap="round"/>`,
   steam:(x, y, n = 3) => Array.from({length:n}, (_, i) => `<path class="stm" style="animation-delay:${i * .4}s" d="M${x + (i - (n - 1) / 2) * 15} ${y}c-6-7 6-11 0-19" ${svgA} stroke="${SCN.S}" stroke-width="3"/>`).join(''),
@@ -27,8 +27,8 @@ const DR = {
   // filiżanka / kubek
   mug:(x, y, w, h, a, b, col = SCN.C, o = {}) => `<path d="M${x + w - 3} ${y + h * .22}c${h * .42}-4 ${h * .42} ${h * .56} -2 ${h * .5}" ${svgA} stroke="${SCN.L}" stroke-width="4"/>${DR.ves(`M${x} ${y}H${x + w}L${x + w - 5} ${y + h - 10}a10 10 0 0 1-10 9H${x + 15}a10 10 0 0 1-10-9z`, y + 8, y + h - 1, a, b, col, o)}`,
   layers(ly, x, y, w, h, tall) {   // napój w warstwach, od dołu
-    const col = {e:SCN.D, c:'#2b1510', m:'#f3e4cf', f:'#fffdf8', w:'#8a5432', g:'#6f9a3f', mg:'#b9cf94', i:'#fbf4e8', j:SCN.D}; let yy = y + h, s = '';
-    ly.forEach(([k, q]) => { const t = q * (h - 8); yy -= t; s += `<rect x="0" y="${yy.toFixed(1)}" width="210" height="${(t + 1).toFixed(1)}" fill="${col[k] || SCN.D}"/>`; if (k === 'f') s += [0, .2, .42, .63, .85, 1].map((p, i) => `<circle cx="${(x + p * w).toFixed(1)}" cy="${(yy + 2).toFixed(1)}" r="${[8, 9, 8, 10, 8, 8][i]}" fill="${col.f}"/>`).join(''); if (k === 'i' || k === 'j') s += DR.ice(x + w / 2 - 20, yy + 5); });
+    const col = {e:'#4a2c1f', c:'#2b1510', m:'#f3e4cf', f:'#fffdf8', w:'#8a5432', g:'#6f9a3f', mg:'#b9cf94', i:'#fbf4e8', j:'#4a2c1f'}; let yy = y + h, s = '';
+    ly.forEach(([k, q]) => { const t = q * (h - 8); yy -= t; s += `<rect x="0" y="${yy.toFixed(1)}" width="210" height="${(t + 1).toFixed(1)}" fill="${col[k] || '#4a2c1f'}"/>`; if (k === 'f') s += [0, .2, .42, .63, .85, 1].map((p, i) => `<circle cx="${(x + p * w).toFixed(1)}" cy="${(yy + 2).toFixed(1)}" r="${[8, 9, 8, 10, 8, 8][i]}" fill="${col.f}"/>`).join(''); if (k === 'i' || k === 'j') s += DR.ice(x + w / 2 - 20, yy + 5); });
     const id = 'c' + (++DR.n), d = tall ? `M${x} ${y}H${x + w}L${x + w - 6} ${y + h - 6}a6 6 0 0 1-6 6H${x + 12}a6 6 0 0 1-6-6z` : `M${x} ${y}H${x + w}L${x + w - 9} ${y + h - 12}a12 12 0 0 1-12 12H${x + 21}a12 12 0 0 1-12-12z`;
     return `<clipPath id="${id}"><path d="${d}"/></clipPath>${tall ? '' : `<path d="M${x + w - 4} ${y + h * .2}c${h * .4}-4 ${h * .4} ${h * .5} -4 ${h * .46}" ${svgA} stroke="${SCN.L}" stroke-width="4"/>`}<path d="${d}" fill="#ecdfcd"/><g clip-path="url(#${id})">${s}</g>${DR.p(d)}`;
   },
@@ -54,13 +54,13 @@ function dripState(r, i) {
 }
 function dripScene(r, i, k, o) {
   const v = CONE[r.m] || CONE.v60, {a, b} = dripState(r, i), ice = /iced/.test(r.id), pour = /pour|shut/.test(k), run = !/shut|soak|lift|icestir/.test(k) && !(i === 0);
-  const lift = k === 'lift', bed = `<path d="${v.d}" fill="none"/>${DR.r(0, v.y1 - 13, 210, 20, '#5a3420')}`;
+  const lift = k === 'lift', bed = `<path d="${v.d}" fill="none"/>${DR.r(0, v.y1 - 13, 210, 20, SCN.F)}`;
   const soak = /soak|open/.test(k), wcol = soak ? '#9a6b48' : SCN.W;
   const srv = DR.ves(v.srv, v.s0, v.s1, ice ? .18 + a[0] * .8 : a[0], ice ? .18 + b[0] * .8 : b[0], SCN.C, {in:ice && k !== 'icestir' ? DR.ice(84, 160) : ice ? DR.ice(86, 148) : ''});
   const paper = r.m === 'chemex' ? 'M58 36L98 104H112L152 36z' : v.d;
   let cone = `${DR.p(r.m === 'chemex' ? paper : v.d.replace(/^M62/, 'M58').replace('H148', 'H152'), '#fffdf8', '#d9c7ae', 2)}${DR.ves(v.d, v.y0, v.y1, a[1], b[1], wcol, {bg:'#fffdf8', in:bed})}${v.base()}`;
   if (r.m === 'chemex') cone += `<path d="M93 98H117L119 112H91z" fill="#8a5432"/>`;
-  if (r.m === 'switch') { const sh = /shut|soak/.test(k); cone += `<g transform="rotate(${sh ? -24 : 24} 126 96)">${DR.r(124, 92, 26, 7, SCN.R, 3)}</g><circle cx="105" cy="96" r="4.500" fill="${sh ? SCN.S : '#5a3420'}"/><text x="152" y="${sh ? 88 : 116}" class="sm">${sh ? T('zamknięty', 'closed') : T('otwarty', 'open')}</text>`; }
+  if (r.m === 'switch') { const sh = /shut|soak/.test(k); cone += `<g transform="rotate(${sh ? -24 : 24} 126 96)">${DR.r(124, 92, 26, 7, SCN.R, 3)}</g><circle cx="105" cy="96" r="4.500" fill="${sh ? SCN.S : SCN.F}"/><text x="152" y="${sh ? 88 : 116}" class="sm">${sh ? T('zamknięty', 'closed') : T('otwarty', 'open')}</text>`; }
   if (k === 'icestir') return srv + DR.spoon(108, 168, 14) + DR.swirl(104, 128, 17) + DR.scale('');
   const lt = lift ? -28 : 0;
   return `${srv}${run && !lift ? DR.flow(105, v.out, v.s0 + (1 - Math.max(.05, b[0])) * (v.s1 - v.s0), SCN.C, 2.6) : ''}${lift ? DR.drip(105, 88) + DR.arr(164, 92, 164, 58) : ''}<g transform="translate(0 ${lt})">${cone}</g>
@@ -76,12 +76,12 @@ function apScene(r, i, k, o) {
   if (k === 'flip') return `${DR.p('M120 30c42 14 46 78 10 104M140 126l-11 9 13 5', 'none', SCN.R, 4)}<g transform="translate(-14 -6)"><g transform="translate(0 98) scale(1 -1)">${DR.mug(62, 24, 56, 50, 0, 0)}</g></g><g transform="translate(-14 0)">${DR.ves('M70 80H110V150H70z', 84, 150, 1, 1, '#7a4a2e')}${DR.r(64, 74, 52, 8, SCN.D, 3)}${DR.r(74, 150, 32, 30, SCN.S2, 3)}${DR.r(66, 178, 48, 7, SCN.S2, 3)}</g>${DR.ground()}`;
   if (inv) { // odwrócony: tłok na dole, otwór u góry
     const pour = k === 'ipour';
-    return `${DR.r(89, 142, 32, 34, SCN.S2, 3)}${DR.r(81, 176, 48, 9, SCN.S2, 3)}${DR.ves('M84 66H126V150H84z', 72, 140, pv * .92, nw * .92, pour ? '#9cc3cf' : '#7a4a2e', {in:DR.r(80, 128, 50, 12, '#5a3420') + DR.r(80, 139, 50, 12, SCN.D)})}${k === 'icap' ? DR.r(78, 58, 54, 9, SCN.D, 3) + DR.p('M80 52H130', 'none', '#fffdf8', 4) + DR.swirl(105, 40, 28) : ''}${k === 'istir' ? DR.spoon(108, 112, 14) : ''}${pour ? DR.kettle(105, 28, 82) : ''}${DR.scale(o.to)}`;
+    return `${DR.r(89, 142, 32, 34, SCN.S2, 3)}${DR.r(81, 176, 48, 9, SCN.S2, 3)}${DR.ves('M84 66H126V150H84z', 72, 140, pv * .92, nw * .92, pour ? '#9cc3cf' : '#7a4a2e', {in:DR.r(80, 128, 50, 12, SCN.F) + DR.r(80, 139, 50, 12, SCN.D)})}${k === 'icap' ? DR.r(78, 58, 54, 9, SCN.D, 3) + DR.p('M80 52H130', 'none', '#fffdf8', 4) + DR.swirl(105, 40, 28) : ''}${k === 'istir' ? DR.spoon(108, 112, 14) : ''}${pour ? DR.kettle(105, 28, 82) : ''}${DR.scale(o.to)}`;
   }
   const press = k === 'press', y0 = press ? 0 : 0, plug = press || k === 'plug' || k === 'swirl' || (k === 'wait' && o.plug);
   const rod = `${DR.r(91, 8 + 0, 28, 46, SCN.S2, 3)}${DR.r(82, 3, 46, 8, SCN.S2, 3)}${DR.r(86, 50, 38, 11, SCN.D, 3)}`;
   return `${mug(press ? .06 : .02, press ? .8 : .02)}${press ? DR.flow(105, 126, 150, SCN.C, 3) : ''}
-  ${DR.ves('M85 40H125V116H85z', 62, 108, press ? .96 : pv, press ? .1 : nw, k === 'pour' ? '#9cc3cf' : '#7a4a2e', {in:DR.r(80, 105, 50, 12, '#5a3420')})}
+  ${DR.ves('M85 40H125V116H85z', 62, 108, press ? .96 : pv, press ? .1 : nw, k === 'pour' ? '#9cc3cf' : '#7a4a2e', {in:DR.r(80, 105, 50, 12, SCN.F)})}
   ${plug ? press ? DR.live(0, 43, rod) + DR.arr(152, 22, 152, 62) : rod : ''}${DR.r(76, 112, 58, 6, SCN.L, 3)}${DR.r(82, 117, 46, pr ? 12 : 9, pr ? SCN.R : SCN.D, 3)}
   ${k === 'pour' ? DR.kettle(105, 24, 74) : ''}${k === 'stir' || k === 'unplug' ? DR.spoon(107, 88, 12) + DR.swirl(100, 32, 22) : ''}${k === 'swirl' ? DR.swirl(105, 78, 40) : ''}${DR.scale(o.to)}`;
 }
@@ -90,11 +90,11 @@ function apScene(r, i, k, o) {
 function fpScene(r, i, k, o) {
   const jar = (a, b, col, x = {}) => `<path d="M136 74c30-4 30 78 0 74" ${svgA} stroke="${SCN.D}" stroke-width="7"/>${DR.ves('M72 60H136V176a8 8 0 0 1-8 8H80a8 8 0 0 1-8-8z', 76, 182, a, b, col, x)}<path d="M72 60l-9-5" stroke="${SCN.L}" stroke-width="3" stroke-linecap="round"/>`;
   const plunger = (y, l) => `<path d="M104 ${y}V${l}" stroke="${SCN.S2}" stroke-width="4"/><circle cx="104" cy="${y - 3}" r="7" fill="${SCN.D}"/><rect x="75" y="${l}" width="58" height="7" rx="2" fill="${SCN.S2}"/>`;
-  const lid = `<path d="M68 60c0-12 72-12 72 0z" fill="${SCN.S2}"/>`, crust = DR.r(60, 76, 90, 10, '#5a3420');
+  const lid = `<path d="M68 60c0-12 72-12 72 0z" fill="${SCN.S2}"/>`, crust = DR.r(60, 76, 90, 10, SCN.F);
   if (k === 'pour') return jar(0, 1, '#8c5f41', {in:''}) + DR.kettle(100, 26, 90) + DR.scale(o.to);
   if (k === 'wait') return jar(1, 1, SCN.C, {in:crust}) + DR.steam(104, 52) + DR.scale('');
   if (k === 'settle') return jar(1, 1, SCN.C, {in:DR.r(60, 172, 90, 14, '#1f120c')}) + DR.steam(104, 52, 2) + DR.scale('');
-  if (k === 'crust') return jar(1, 1, SCN.C, {in:DR.r(60, 76, 34, 8, '#5a3420') + DR.r(116, 76, 34, 8, '#e7cda8')}) + DR.spoon(108, 84, 16) + DR.arr(66, 38, 90, 60) + DR.scale('');
+  if (k === 'crust') return jar(1, 1, SCN.C, {in:DR.r(60, 76, 34, 8, SCN.F) + DR.r(116, 76, 34, 8, '#e7cda8')}) + DR.spoon(108, 84, 16) + DR.arr(66, 38, 90, 60) + DR.scale('');
   if (k === 'lid') return jar(1, 1, SCN.C, {in:crust}) + plunger(24, 66) + lid + DR.scale('');
   if (k === 'press') return jar(1, 1, SCN.C, {in:DR.live(0, 88, `<path d="M104 -80V70" stroke="${SCN.S2}" stroke-width="4"/><rect x="74" y="70" width="60" height="8" fill="${SCN.S}"/>`)}) + lid + DR.live(0, 34, `<path d="M104 18V52" stroke="${SCN.S2}" stroke-width="4"/><circle cx="104" cy="15" r="7" fill="${SCN.D}"/>`) + DR.arr(156, 14, 156, 48) + DR.scale('');
   return `<g transform="translate(34 -34) rotate(-52 104 120) scale(.82)">${jar(1, 1, SCN.C)}${lid}</g>${DR.flow(56, 96, 140, SCN.C)}${DR.mug(30, 128, 52, 56, .5, .7)}${DR.ground()}`;
@@ -103,7 +103,7 @@ function fpScene(r, i, k, o) {
 /* --- kawiarka --- */
 function mokaPot(q, o = {}) {
   const lid = o.open ? `<path d="M138 62L166 28L171 34L146 68z" fill="${SCN.S2}"/>` : `<path d="M76 62L105 48L134 62z" fill="${SCN.S2}"/><circle cx="105" cy="46" r="4.500" fill="${SCN.D}"/>`;
-  return `${lid}<path d="M136 70c26-2 24 32 16 44" ${svgA} stroke="${SCN.D}" stroke-width="8"/>${DR.ves('M74 62H137L127 114H84L79 80L70 66z', 70, 113, q[0], q[1], SCN.C, {bg:'#e6dfd6'})}<path d="M105 113V${q[1] > 0 || o.flow ? 78 : 88}" stroke="${SCN.S2}" stroke-width="7"/>${o.flow ? `<path class="stm" d="M105 78c-9-8-13 0-14 12M105 78c9-8 13 0 14 12" ${svgA} stroke="#5a3420" stroke-width="4"/>` : ''}${DR.r(80, 114, 51, 9, SCN.S2, 2)}<path d="M83 123H128L140 166H71z" fill="${SCN.S}" stroke="${SCN.S2}" stroke-width="2.500" stroke-linejoin="round"/><circle cx="120" cy="144" r="3.500" fill="${SCN.S2}"/>`;
+  return `${lid}<path d="M136 70c26-2 24 32 16 44" ${svgA} stroke="${SCN.D}" stroke-width="8"/>${DR.ves('M74 62H137L127 114H84L79 80L70 66z', 70, 113, q[0], q[1], SCN.C, {bg:'#e6dfd6'})}<path d="M105 113V${q[1] > 0 || o.flow ? 78 : 88}" stroke="${SCN.S2}" stroke-width="7"/>${o.flow ? `<path class="stm" d="M105 78c-9-8-13 0-14 12M105 78c9-8 13 0 14 12" ${svgA} stroke="${SCN.F}" stroke-width="4"/>` : ''}${DR.r(80, 114, 51, 9, SCN.S2, 2)}<path d="M83 123H128L140 166H71z" fill="${SCN.S}" stroke="${SCN.S2}" stroke-width="2.500" stroke-linejoin="round"/><circle cx="120" cy="144" r="3.500" fill="${SCN.S2}"/>`;
 }
 function mokaScene(r, i, k) {
   if (k === 'heat') return mokaPot([0, 0], {open:/hot/.test(r.id)}) + DR.hob(/hot/.test(r.id) ? .6 : .9);
@@ -130,7 +130,7 @@ function siphonScene(r, i, k) {
   if (k === 'add') return st + low(.1, .1, SCN.W) + tube + top(.9, .9, '#8c5f41') + burn(.7) + DR.spoon(108, 62, 14) + DR.swirl(98, 18, 20);
   if (k === 'soak') return st + low(.1, .1, SCN.W) + tube + top(.9, .9, SCN.C, {in:DR.r(60, 36, 90, 8, '#8a5432')}) + burn(.7) + DR.steam(105, 20, 2);
   if (k === 'off') return st + low(.1, .1, SCN.W) + tube + top(.9, .9, SCN.C) + burn(0) + DR.spoon(108, 62, 14) + DR.swirl(98, 18, 20);
-  if (k === 'down') return st + tube.replace(/fffaf3/g, '5a3420') + low(.1, .9, SCN.C) + top(.9, .12, SCN.C, {in:DR.r(60, 82, 90, 14, '#5a3420')}) + burn(0) + DR.arr(62, 70, 62, 110);
+  if (k === 'down') return st + tube.split(SCN.G).join(SCN.F) + low(.1, .9, SCN.C) + top(.9, .12, SCN.C, {in:DR.r(60, 82, 90, 14, SCN.F)}) + burn(0) + DR.arr(62, 70, 62, 110);
   return `<g transform="translate(26 -46) rotate(-40 105 140)">${low(1, 1, SCN.C)}${DR.r(96, 104, 18, 14, SCN.D, 3)}<path d="M112 110H160" stroke="${SCN.D}" stroke-width="8" stroke-linecap="round"/></g>${DR.flow(72, 74, 140, SCN.C)}${DR.mug(46, 130, 54, 54, .5, .7)}${DR.ground()}`;
 }
 
@@ -144,10 +144,10 @@ function dripMachine(r, i, k) {
 /* --- cupping --- */
 const bowl = (x, y, w, a, b, o = {}) => DR.ves(`M${x} ${y}H${x + w}C${x + w - 3} ${y + w * .42} ${x + w * .72} ${y + w * .56} ${x + w * .68} ${y + w * .58}H${x + w * .32}C${x + w * .28} ${y + w * .56} ${x + 3} ${y + w * .42} ${x} ${y}z`, y + 7, y + w * .58, a, b, o.col || SCN.C, o);
 function cupScene(r, i, k, o) {
-  const c = (x, y) => DR.r(x, y, 100, 9, '#5a3420'), therm = t => `<g>${DR.p('M170 88V44a7 7 0 0 1 14 0V88a12 12 0 1 1-14 0z', SCN.G)}<circle cx="177" cy="98" r="8" fill="${SCN.R}"/><path d="M177 96V${t}" stroke="${SCN.R}" stroke-width="6" stroke-linecap="round"/></g>`;
-  if (k === 'pour') return bowl(20, 134, 52, 1, 1, {in:c(10, 139)}) + bowl(138, 134, 52, 0, 0, {in:DR.r(130, 156, 70, 12, '#5a3420')}) + bowl(64, 118, 82, 0, 1, {in:'', col:'#9a6b48'}) + DR.kettle(105, 40, 126) + DR.scale(o.to);
-  if (k === 'crust') return [[20, 134, 52], [138, 134, 52], [64, 118, 82]].map(([x, y, w]) => bowl(x, y, w, 1, 1, {in:DR.r(x, y + 5, w, 9, '#5a3420')})).join('') + DR.steam(105, 106) + DR.ground();
-  if (k === 'break') return bowl(52, 112, 106, 1, 1, {in:DR.r(52, 117, 44, 10, '#5a3420') + DR.r(112, 117, 44, 10, '#5a3420')}) + DR.spoon(104, 126, 52) + DR.steam(72, 102, 2) + DR.arr(66, 74, 88, 62) + DR.ground() + `<path d="M36 26c10 6 8 18 18 24 6 4 2 12-6 10-8 6-16 2-16-4" ${svgA} stroke="${SCN.L}" stroke-width="4"/>`;
+  const c = (x, y) => DR.r(x, y, 100, 9, SCN.F), therm = t => `<g>${DR.p('M170 88V44a7 7 0 0 1 14 0V88a12 12 0 1 1-14 0z', SCN.G)}<circle cx="177" cy="98" r="8" fill="${SCN.R}"/><path d="M177 96V${t}" stroke="${SCN.R}" stroke-width="6" stroke-linecap="round"/></g>`;
+  if (k === 'pour') return bowl(20, 134, 52, 1, 1, {in:c(10, 139)}) + bowl(138, 134, 52, 0, 0, {in:DR.r(130, 156, 70, 12, SCN.F)}) + bowl(64, 118, 82, 0, 1, {in:'', col:'#9a6b48'}) + DR.kettle(105, 40, 126) + DR.scale(o.to);
+  if (k === 'crust') return [[20, 134, 52], [138, 134, 52], [64, 118, 82]].map(([x, y, w]) => bowl(x, y, w, 1, 1, {in:DR.r(x, y + 5, w, 9, SCN.F)})).join('') + DR.steam(105, 106) + DR.ground();
+  if (k === 'break') return bowl(52, 112, 106, 1, 1, {in:DR.r(52, 117, 44, 10, SCN.F) + DR.r(112, 117, 44, 10, SCN.F)}) + DR.spoon(104, 126, 52) + DR.steam(72, 102, 2) + DR.arr(66, 74, 88, 62) + DR.ground() + `<path d="M36 26c10 6 8 18 18 24 6 4 2 12-6 10-8 6-16 2-16-4" ${svgA} stroke="${SCN.L}" stroke-width="4"/>`;
   if (k === 'skim') return bowl(52, 112, 106, 1, 1, {foam:9}) + DR.spoon(76, 122, -38) + DR.spoon(134, 122, 38) + DR.arr(92, 96, 78, 78) + DR.arr(118, 96, 132, 78) + DR.ground();
   if (k === 'cool') return bowl(40, 112, 106, 1, 1) + DR.steam(93, 100) + therm(66) + DR.ground();
   const cool = k === 'taste3' ? 90 : k === 'taste2' ? 80 : 70;
@@ -211,7 +211,7 @@ function teaScene(r, i, k, o) {
 function doneScene(r) {
   if (r.m === 'milk') { const D = drinkOf(r); return lyCup(r, D ? D.ly : [['e', .35], ['m', .5], ['f', .15]]) + DR.ground(); }
   if (r.tea) return r.tea === 'matcha' ? (r.ly ? lyCup(r, r.ly) : bowl(42, 98, 126, .62, .62, {col:'#7fa648', foam:12, fc:'#c4dc94'}) + DR.steam(105, 86)) + DR.ground() : DR.mug(62, 96, 84, 88, .85, .85, TEAC[r.tea]) + DR.steam(105, 86) + DR.ground();
-  if (r.m === 'cupping') return cupScene(r, 0, 'crust', {}).replace(/<rect x="(20|138|64)" y="\d+" width="\d+" height="9" rx="0" fill="#5a3420"[^>]*>/g, '');
+  if (r.m === 'cupping') return cupScene(r, 0, 'crust', {}).replace(/<rect x="(20|138|64)" y="\d+" width="\d+" height="9" rx="0" fill="#\w+"[^>]*>/g, '');
   if (/iced/.test(r.id)) return DR.layers([['e', .5], ['j', .35]], 72, 72, 66, 112, 1) + DR.ground();
   if (r.m === 'espresso') return DR.mug(70, 118, 66, 66, .72, .72, SCN.C, {foam:7}) + DR.steam(102, 106, 2) + DR.ground();
   return DR.mug(58, 96, 86, 88, .85, .85) + DR.steam(100, 86) + DR.ground();

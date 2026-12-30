@@ -20,9 +20,9 @@ function shelfView() {
   return head(T('Moja półka', 'My shelf'), T('Kawy, które masz teraz w domu', 'The coffees you have at home'), {seed:19}) + `<div class="wrap">
   ${db.bdraft ? `<button class="card" data-a="go" data-v="bagedit"><div class="row"><div class="grow"><div class="ttl">${T('Dokończ dodawanie kawy', 'Finish adding a coffee')}</div><div class="sub">${esc(coffeeName(db.bdraft))}</div></div>${chev()}</div></button>` : ''}
   ${db.shelf.length ? '' : `<div class="empty">${ic('shelf')}<h2>${T('Półka jest pusta', 'Your shelf is empty')}</h2><p>${T('Dodaj torebkę raz, a potem wybieraj ją przy parzeniu i ocenianiu. Aplikacja policzy dni od palenia i ile gramów zostało.', 'Add a bag once, then pick it when you brew or rate. The app tracks days off roast and how many grams are left.')}</p></div>`}
-  ${g(T('Otwarte', 'Open'), 'open')}${g(T('Zapas', 'Unopened'), 'sealed')}${g(T('Skończone', 'Finished'), 'done')}
+  ${pubAll()}${g(T('Otwarte', 'Open'), 'open')}${g(T('Zapas', 'Unopened'), 'sealed')}${g(T('Skończone', 'Finished'), 'done')}
   <div class="btns"><button class="btn" data-a="newbag">${ic('plus').replace('<svg', '<svg width="20" height="20"')}${T('Dodaj kawę', 'Add a coffee')}</button></div>
-  ${n ? `<button class="btn sec" style="margin-top:10px" data-a="bagfrom">${T('Dodaj z ocenionych kaw', 'Add from rated coffees')}</button>` : ''}${NET.on() ? `<button class="btn sec" style="margin-top:10px" data-a="go" data-v="cats">${T('Baza kaw znajomych', 'Friends’ coffee library')}</button>` : ''}</div>`;
+  ${n ? `<button class="btn sec" style="margin-top:10px" data-a="bagfrom">${T('Dodaj z ocenionych kaw', 'Add from rated coffees')}</button>` : ''}${NET.on() ? `<button class="btn sec" style="margin-top:10px" data-a="tab" data-v="cats">${T('Baza kaw znajomych', 'Friends’ coffee library')}</button>` : ''}</div>`;
 }
 function bagView(s) {
   const b = bagOf(s.id); if (!b) return '';
@@ -33,6 +33,7 @@ function bagView(s) {
   ${b.st === 'done' ? '' : `<div class="btns" style="margin-top:12px"><button class="btn" data-a="brewbag" data-id="${b.id}">${T('Zaparz', 'Brew')}</button><button class="btn sec" data-a="ratebag" data-id="${b.id}">${T('Oceń', 'Rate')}</button></div>
   <div class="card"><label class="f"><span>${T('Ile zostało', 'How much is left')} (${db.set.dose})</span><input class="i num" inputmode="decimal" data-bagleft="${b.id}" value="${b.left == null ? '' : nf(doseIn(b.left), 2).replace(/\s/g, '')}" autocomplete="off"></label><p class="hint" style="margin-top:8px">${T('Po każdym parzeniu z tą kawą odejmuję użyte gramy. Tu możesz poprawić stan.', 'After each brew with this coffee the grams used are subtracted. Correct the amount here.')}</p></div>`}
   ${kv.length ? `<dl class="card kv">${kv.map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>` : ''}
+  ${bagCat(b)}
   <label class="ck card"><input type="checkbox" data-again="${b.id}" ${b.again ? 'checked' : ''}><span>${T('Kup ponownie', 'Buy again')}</span></label>
   ${rated.length ? `<h2>${T('Twoje oceny', 'Your ratings')}</h2>${rated.map(e => entryRow(e, `<div class="val"><small>${fDate(e.date)}</small></div>`)).join('')}` : ''}
   <div class="btns"><button class="btn sec" data-a="bagst" data-id="${b.id}" data-v="${b.st === 'open' ? 'done' : 'open'}">${b.st === 'open' ? T('Skończona', 'Finished') : b.st === 'done' ? T('Jednak jeszcze jest', 'There is some left') : T('Otwórz torebkę', 'Open the bag')}</button><button class="btn sec" data-a="editbag" data-id="${b.id}">${T('Edytuj', 'Edit')}</button></div>
@@ -91,7 +92,7 @@ function brewFields(r) {
 function useBag() { const b = brew.r.tea || brew.r.m === 'cupping' ? null : curBag(); if (!b) return; if (b.st === 'sealed') b.st = 'open'; brew.bag = b.id; brew.before = b.left; brew.used = brew.r.c; if (b.left != null) b.left = Math.max(0, Math.round((b.left - brew.r.c) * 10) / 10); save(); }
 function usedBox() {
   const b = brew.bag && bagOf(brew.bag); if (!b || brew.before == null) return '';
-  return `<div class="card" style="text-align:left;margin-bottom:12px"><div class="row"><label class="grow" for="used"><div class="ttl">${esc(coffeeName(b))}</div><div class="sub" id="usedn">${usedNote(b)}</div></label><input class="i num" id="used" data-used="1" inputmode="decimal" style="width:84px;text-align:center" value="${nf(doseIn(brew.used), 2)}" aria-label="${T('Użyta kawa', 'Coffee used')} (${db.set.dose})"></div></div>`;
+  return `<div class="card" style="text-align:left;"><div class="row"><label class="grow" for="used"><div class="ttl">${esc(coffeeName(b))}</div><div class="sub" id="usedn">${usedNote(b)}</div></label><input class="i num" id="used" data-used="1" inputmode="decimal" style="width:84px;text-align:center" value="${nf(doseIn(brew.used), 2)}" aria-label="${T('Użyta kawa', 'Coffee used')} (${db.set.dose})"></div></div>`;
 }
 const usedNote = b => b.left < 1 ? T('Ta torebka jest już pusta.', 'This bag is now empty.') : T(`Odjęte z półki (${db.set.dose}). Zostało ${uCoffee(b.left)}.`, `Taken off the shelf (${db.set.dose}). ${uCoffee(b.left)} left.`);
 
@@ -275,7 +276,7 @@ document.addEventListener('input', e => {
   if (D.bk) { const b = db.bdraft; b[D.bk] = D.bk === 'price' ? dec(t.value) : D.bk === 'pack' ? (g => g == null ? null : db.set.dose === 'oz' ? g * 28.3495 : g)(dec(t.value)) : t.value; $('#err').textContent = ''; }
   else if (D.bagleft) { const b = bagOf(D.bagleft), g = dec(t.value); b.left = g == null ? null : db.set.dose === 'oz' ? g * 28.3495 : g; }
   else if (D.gm) grSave(grKey(rec(D.gm)), t.value, (curBag() && coffeeName(curBag())) || '');
-  else if (D.used) { const b = brew && bagOf(brew.bag), g = dec(t.value); if (!b || g == null) return; brew.used = db.set.dose === 'oz' ? g * 28.3495 : g; b.left = Math.max(0, Math.round((brew.before - brew.used) * 10) / 10); $('#usedn').textContent = usedNote(b); }
+  else if (D.used) { const b = brew && bagOf(brew.bag), g = dec(t.value); if (!b || g == null) return; brew.used = db.set.dose === 'oz' ? g * 28.3495 : g; b.left = Math.max(0, Math.round((brew.before - brew.used) * 10) / 10); $('#usedn').textContent = usedNote(b); logGrams(brew.used); }
   else if (D.flt === 'q') { flt.q = t.value; $('#rl').innerHTML = rankList(); $('#fc').innerHTML = fltCount(); return; }
   else if (D.bln) { bl.list[+D.bln] = {name:t.value.slice(0, 80)}; return; }
   else return;

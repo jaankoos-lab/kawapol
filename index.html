@@ -17,6 +17,7 @@
 <link rel="apple-touch-icon" href="ikona-180.png">
 <link rel="stylesheet" href="style.css">
 <script>window.KAWAPOL_WEB = true;</script>
+<script>try { var th = window.KawapolNative ? KawapolNative.getTheme() : localStorage.getItem('kawapol-theme'); if (th === 'dark' || th === 'auto' && (window.KawapolNative ? KawapolNative.isNight() : matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) {}</script>
 </head>
 <body>
 <div id="app"><main id="view" tabindex="-1"></main><nav id="nav"></nav></div>
@@ -29,6 +30,7 @@
 <script src="extra.js"></script>
 <script src="scenes.js"></script>
 <script src="net.js"></script>
+<script src="plus.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

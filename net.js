@@ -3,7 +3,7 @@
 'use strict';
 const FB = Object.assign({key:'AIzaSyDNHdf-koFcwUBcvEdKzkutB-VaFDO1uvc', project:'kawapol', auth:'https://identitytoolkit.googleapis.com/v1/', token:'https://securetoken.googleapis.com/v1/token', store:'https://firestore.googleapis.com/v1/', page:'https://jaankoos-lab.github.io/kawapol/'}, window.KAWAPOL_FB);
 const DOCS = `projects/${FB.project}/databases/(default)/documents`;
-const N0 = () => ({uid:null, auth:null, me:null, owner:false, members:[], ratings:{}, cats:{}, at:{}, base:{}, ph:{}, pub:{}, last:0});
+const N0 = () => ({uid:null, auth:null, me:null, owner:false, members:[], ratings:{}, cats:{}, at:{}, base:{}, ph:{}, pub:{}, last:0, lv:1});
 let net = N0();
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
 const norm = s => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -64,20 +64,20 @@ async function listAll(parent, col, fields) {
 }
 
 /* ---------- co jest moje: każda ocena, torebka i przepis to osobny dokument ---------- */
-const LISTS = {e:'entries', b:'shelf', r:'recipes', x:'mixes', w:'waters'};
+const LISTS = {e:'entries', b:'shelf', r:'recipes', x:'mixes', w:'waters', l:'log'};
 function items() {
   const o = {}; for (const p in LISTS) (db[LISTS[p]] || []).forEach(x => o[p + '_' + x.id] = JSON.stringify(x));
   o.one_set = JSON.stringify({set:db.set, last:db.last, doses:db.doses, wc:db.wc, gear:db.gear, opt:db.opt}); o.one_grinds = JSON.stringify(db.grinds); return o;
 }
 function applyItem(id, j) {
-  if (id === 'one_set') { if (!j) return; const d = JSON.parse(j); db.set = {...DEF, ...d.set}; ['last', 'doses'].forEach(k => db[k] = d[k] || {}); ['wc', 'gear', 'opt'].forEach(k => db[k] = d[k] || null); return; }
+  if (id === 'one_set') { if (!j) return; const d = JSON.parse(j); db.set = fixSet({...DEF, ...d.set}); ['last', 'doses'].forEach(k => db[k] = d[k] || {}); ['wc', 'gear', 'opt'].forEach(k => db[k] = d[k] || null); return; }
   if (id === 'one_grinds') { if (j) { const g = JSON.parse(j); db.grinds = net.base[id] ? g : g.concat(db.grinds.filter(x => !g.some(y => y.g === x.g && y.r === x.r && y.b === x.b))); } return; }
   const k = LISTS[id[0]]; if (!k || id[1] !== '_') return;
   const x = j ? JSON.parse(j) : null, l = db[k] ||= [], i = l.findIndex(y => y.id === id.slice(2)); if (x && id[0] === 'e') migrate(x);
   if (x) i < 0 ? l.push(x) : l[i] = x; else if (i >= 0) l.splice(i, 1);
 }
 const localOf = id => items()[id];
-const wipe = () => { Object.assign(db, {entries:[], shelf:[], recipes:[], mixes:[], grinds:[], waters:null, wc:null, gear:null, opt:null, doses:{}, last:{}, draft:null, bdraft:null, rdraft:null}); };
+const wipe = () => { Object.assign(db, {entries:[], shelf:[], recipes:[], mixes:[], grinds:[], log:[], since:today(), waters:null, wc:null, gear:null, opt:null, doses:{}, last:{}, draft:null, bdraft:null, rdraft:null}); };
 const b64of = id => { const s = native ? native.photo64(id) : (PH.mem[id] || '').split(',')[1]; return s && B64.test(s) ? s : ''; };
 async function resize(b, max, q) { const i = new Image(); i.src = 'data:image/jpeg;base64,' + b; await i.decode(); return shrink(i, max, q); }
 async function putPhoto(id, b) { if (!B64.test(b || '')) return false; return PH.put(id, b) && PH.put(id + '_t', await resize(b, 220, .82)); }
@@ -87,7 +87,7 @@ const NET = {
   busy:false, again:false, err:'', state:'', timer:null, code:'',
   avail:() => !window.KAWAPOL_PREVIEW && (!native || !!native.http),
   on:() => !!(net.auth && net.me), logged:() => !!net.auth, open:() => NET.on() && net.me.vis === 'friends',
-  load() { try { const r = native ? native.loadNet && native.loadNet() : localStorage.getItem('kawapol-net'); if (r) net = {...N0(), ...JSON.parse(r)}; } catch (e) {} },
+  load() { try { const r = native ? native.loadNet && native.loadNet() : localStorage.getItem('kawapol-net'); if (r) { const o = JSON.parse(r); net = {...N0(), ...o}; if (!o.lv) { net.lv = 1; net.at.items = ''; } } } catch (e) {} },
   store() { const s = JSON.stringify(net); try { native ? native.saveNet && native.saveNet(s) : localStorage.setItem('kawapol-net', s); } catch (e) {} },
   touch() { if (!NET.logged() || NET.busy === 'apply') return; clearTimeout(NET.timer); NET.timer = setTimeout(() => NET.sync(), 3500); },
   /* wygasła sesja: dane zostają, trzeba się tylko zalogować ponownie */
@@ -111,8 +111,8 @@ const NET = {
   },
   async syncItems() {
     const U = 'users/' + net.uid, got = {}; let ch = false;
-    const mine = Object.keys(items()).filter(k => /^[ebr]_/.test(k)).length, known = Object.keys(net.base).filter(k => /^[ebr]_/.test(k)).length;
-    if (!mine && known > 3) { net.base = {}; net.at.items = ''; }   // dane lokalne zniknęły: odtwórz z konta, nie kasuj w chmurze
+    const cnt = (o, re) => Object.keys(o).filter(k => re.test(k)).length, lost = re => !cnt(items(), re) && cnt(net.base, re) > 3;
+    if (lost(/^[ebr]_/) || lost(/^l_/)) { net.base = {}; net.at.items = ''; }   // dane lokalne zniknęły: odtwórz z konta, nie kasuj w chmurze
     await pull('/' + U, 'items', 'items', 200, (id, o) => { got[id] = o; });
     NET.busy = 'apply'; const loc = items();
     for (const id in got) {
@@ -229,7 +229,12 @@ const catFind = q => { const w = norm(q).split(' ').filter(Boolean); if (!w.leng
 const catRow = (id, c, a = `data-a="go" data-v="cat" data-id="${id}"`) => `<button class="card" ${a}><div class="row">${catThumb(id) ? `<div class="cup ph"><img src="${catThumb(id)}" alt="" loading="lazy"></div>` : `<span class="mi">${ic('shelf')}</span>`}<div class="grow"><div class="ttl">${esc(coffeeName(c))}</div><div class="sub">${esc(coffeeSub(c))}</div></div>${chev()}</div></button>`;
 const catList = () => { const l = catQ.trim() ? catFind(catQ) : Object.entries(net.cats).map(([id, c]) => ({id, c})).sort((a, b) => a.c.name.localeCompare(b.c.name)); return l.length ? l.map(x => catRow(x.id, x.c)).join('') : `<p class="sub" style="padding:8px 4px">${catQ.trim() ? T('Nie ma takiej kawy w bazie.', 'No such coffee in the library.') : T('Baza jest jeszcze pusta. Pierwsza kawa pojawi się tu, gdy ktoś zapisze ją na półce.', 'The library is empty. The first coffee appears when someone adds it to their shelf.')}</p>`; };
 const unpub = () => db.shelf.filter(b => b.name && !b.cat && !b.pub);
-const catsView = () => head(T('Baza kaw', 'Coffee library'), T('Kawy dodane przez Waszą grupę', 'Coffees added by your group'), {seed:53}) + `<div class="wrap"><div class="sort"><input class="i" type="search" data-catq="1" value="${esc(catQ)}" placeholder="${T('Szukaj: nazwa, palarnia, kraj…', 'Search: name, roastery, country…')}" aria-label="${T('Szukaj', 'Search')}" autocomplete="off"></div><div class="cards" id="cl">${catList()}</div>${unpub().length ? `<button class="btn sec" style="margin-top:14px" data-a="puball">${T(`Dodaj moje kawy z półki (${unpub().length})`, `Add my shelf coffees (${unpub().length})`)}</button>` : ''}</div>`;
+const catsView = () => head(T('Baza kaw', 'Coffee library'), T('Kawy dodane przez Waszą grupę', 'Coffees added by your group'), {seed:53}) + `<div class="wrap">${pubAll()}<div class="sort"><input class="i" type="search" data-catq="1" value="${esc(catQ)}" placeholder="${T('Szukaj: nazwa, palarnia, kraj…', 'Search: name, roastery, country…')}" aria-label="${T('Szukaj', 'Search')}" autocomplete="off"></div><div class="cards" id="cl">${catList()}</div></div>`;
+const nameless = () => db.shelf.filter(b => !b.name && !b.cat).length;
+const plCof = n => T(n === 1 ? '1 kawę' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? n + ' kawy' : n + ' kaw', n === 1 ? '1 coffee' : n + ' coffees');
+/* kawy z półki, których nie ma jeszcze w bazie */
+const pubAll = () => !NET.on() || !unpub().length && !nameless() ? '' : `<div class="card" style="margin-bottom:14px">${unpub().length ? `<div class="ttl">${T(`Masz na półce ${plCof(unpub().length)} spoza bazy`, `${plCof(unpub().length)} on your shelf ${unpub().length === 1 ? 'is' : 'are'} not in the library`)}</div><button class="btn sm" style="margin-top:10px" data-a="puball">${T('Dodaj moje kawy z półki', 'Add my shelf coffees')}</button>` : ''}${nameless() ? `<p class="hint" ${unpub().length ? 'style="margin-top:8px"' : ''}>${T(`Bez nazwy: ${nameless()}. Kawa trafi do bazy dopiero, gdy wpiszesz jej nazwę.`, `Unnamed: ${nameless()}. A coffee can join the library once you enter its name.`)}</p>` : ''}</div>`;
+const bagCat = b => !NET.on() ? '' : b.cat ? net.cats[b.cat] ? `<button class="card" data-a="go" data-v="cat" data-id="${b.cat}"><div class="row"><div class="grow"><div class="ttl">${T('W bazie kaw', 'In the coffee library')}</div></div>${chev()}</div></button>` : '' : b.pub ? `<p class="sub">${T('Czeka na dodanie do bazy.', 'Waiting to be added to the library.')}</p>` : b.name ? `<button class="btn sec" data-a="pubone" data-id="${b.id}">${T('Dodaj do bazy kaw', 'Add to the coffee library')}</button>` : `<p class="hint">${T('Wpisz nazwę kawy, a będzie można dodać ją do bazy.', 'Enter the coffee’s name to add it to the library.')}</p>`;
 const catPic = {};
 function catView(s) {
   const c = net.cats[s.id]; if (!c) return head(T('Baza kaw', 'Coffee library'), '') + `<div class="wrap"><p>${T('Tej kawy nie ma już w bazie.', 'This coffee is no longer in the library.')}</p></div>`;
@@ -292,7 +297,7 @@ Object.assign(ACT2, {
     const r = await authCall('signUp', {email, password:acc.pass, returnSecureToken:true});
     try { await http('POST', `${FB.store}${DOCS}:commit`, {writes:joinWrites(r.localId, nick, code, acc.vis)}, r.idToken); }
     catch (e) { await authCall('delete', {idToken:r.idToken}).catch(() => {}); throw e.status === 403 ? {msg:T('Ten kod nie działa. Sprawdź go albo poproś o nowe zaproszenie.', 'This code does not work. Check it or ask for a new invitation.')} : e; }
-    await enter(r, email);
+    await enter(r, email); if (NET.on() && unpub().length) ACT2.puball();
   }),
   accjoin:accRun(async () => { const code = cleanCode(acc.code), nick = (acc.nick || '').trim().slice(0, 24); need(code.length > 5 && nick, 'Wpisz kod i nick.', 'Enter the code and a nickname.'); try { await commit(joinWrites(net.uid, nick, code, 'friends')); } catch (e) { throw e.status === 403 ? {msg:T('Ten kod nie działa.', 'This code does not work.')} : e; } await NET.sync(true); render(); }),
   accforgot:accRun(async () => { need(acc.email, 'Najpierw wpisz e-mail.', 'Enter your e-mail first.'); try { await authCall('sendOobCode', {requestType:'PASSWORD_RESET', email:acc.email.trim()}); } catch (e) { if (!/EMAIL_NOT_FOUND/.test(e.code || '')) throw e; } layer(`<h2>${T('Sprawdź pocztę', 'Check your inbox')}</h2><p>${T('Jeśli jest konto na ten adres, przyjdzie mail z linkiem do ustawienia nowego hasła. Zajrzyj też do spamu.', 'If there is an account for this address, you will get an e-mail with a link to set a new password. Check spam too.')}</p><button class="btn" data-a="close">OK</button>`); }),
@@ -317,6 +322,7 @@ Object.assign(ACT2, {
   rkmode(d) { rkMode = d.v; if (d.v === 'mine' || rk.by === 'roast') rk = {by:'overall', asc:false}; render(); if (d.v === 'all') NET.sync(); },
   async sgpick(d) { const bag = d.c === 'bag', c = bag ? db.bdraft : db.draft.coffees[+d.c]; await fillCat(c, d.id); save(); if (bag && cur().v === 'bagedit') keepRender(); else if (cur().v === 'form') rerenderForm(); toast(T('Uzupełnione z bazy', 'Filled in from the library')); },
   async catbag(d) { const b = newBag(); delete b.pub; await fillCat(b, d.id); bagEdit(b); },
+  pubone(d) { const b = bagOf(d.id); b.pub = true; keepRender(); toast(T('Dodaję do bazy…', 'Adding to the library…')); NET.sync(true); },
   puball() { const n = unpub(); confirmBox(T('Dodać kawy do bazy?', 'Add coffees to the library?'), T(`Grupa zobaczy ich nazwy, palarnie i zdjęcia. Liczba kaw: ${n.length}.`, `The group will see their names, roasteries and photos. Coffees: ${n.length}.`), T('Dodaj', 'Add'), () => { n.forEach(b => b.pub = true); save(); toast(T('Dodaję do bazy…', 'Adding to the library…')); NET.sync(true); }); },
   catedit(d) { const c = net.cats[d.id]; layer(`<h2>${T('Popraw dane', 'Edit details')}</h2><div class="fields" style="margin-top:14px">${[['name', T('Nazwa kawy', 'Coffee name')], ['roastery', T('Palarnia', 'Roastery')], ['origin', T('Pochodzenie', 'Origin')], ['process', T('Obróbka', 'Process')], ['variety', T('Rodzaj', 'Variety')]].map(([k, n]) => `<label class="f"><span>${n}</span><input class="i" data-ce="${k}" maxlength="120" value="${esc(c[k])}" autocomplete="off"></label>`).join('')}</div><p class="err" id="derr" role="alert"></p><div class="btns"><button class="btn sec" data-a="close">${T('Anuluj', 'Cancel')}</button><button class="btn" data-a="catsave" data-id="${d.id}">${T('Zapisz', 'Save')}</button></div>`); },
   async catsave(d, b) { const o = catData(Object.fromEntries($$('[data-ce]').map(i => [i.dataset.ce, i.value]))); if (!o.name) { $('#derr').textContent = T('Wpisz nazwę.', 'Enter a name.'); return; } b.disabled = true; try { await commit([W.mask('coffees/' + d.id, {j:JSON.stringify(o)})]); Object.assign(net.cats[d.id], o); NET.store(); closeLayer(); render(); toast(T('Zapisano', 'Saved')); } catch (e) { b.disabled = false; $('#derr').textContent = errText(e); } },

@@ -7,12 +7,12 @@ const web = !!window.KAWAPOL_WEB;
 const native = window.KawapolNative || null;   // most do Androida; w przeglądarce go nie ma
 
 /* ---------- zapis danych ---------- */
-const DEF = {lang:'pl', dose:'g', water:'g', temp:'C', cur:'zł', sound:true, vibe:true};
-let db = {v:1, set:{...DEF}, entries:[], draft:null, last:{}, doses:{}, wc:null, waters:null, gear:null, opt:null, recipes:[], rdraft:null, shelf:[], bdraft:null, mixes:[], grinds:[]};
+const DEF = {lang:'pl', dose:'g', water:'g', temp:'C', cur:'zł', sound:'all', vibe:true};
+let db = {v:1, set:{...DEF}, entries:[], draft:null, last:{}, doses:{}, wc:null, waters:null, gear:null, opt:null, recipes:[], rdraft:null, shelf:[], bdraft:null, mixes:[], grinds:[], log:[], since:''};
 function load() {
   let raw = null;
   try { raw = native ? native.load() : localStorage.getItem('kawapol'); } catch (e) {}
-  if (raw) try { const d = JSON.parse(raw); db = {...db, ...d, set:{...DEF, ...d.set}, entries:d.entries || [], last:d.last || {}, doses:d.doses || {}, recipes:d.recipes || [], shelf:d.shelf || [], mixes:d.mixes || [], grinds:d.grinds || []}; db.entries.forEach(migrate); if (db.draft) migrate(db.draft); } catch (e) {}
+  if (raw) try { const d = JSON.parse(raw); db = {...db, ...d, set:{...DEF, ...d.set}, entries:d.entries || [], last:d.last || {}, doses:d.doses || {}, recipes:d.recipes || [], shelf:d.shelf || [], mixes:d.mixes || [], grinds:d.grinds || [], log:d.log || []}; fixSet(db.set); db.entries.forEach(migrate); if (db.draft) migrate(db.draft); } catch (e) {}
 }
 function save() {
   const s = JSON.stringify(db); NET.touch();
@@ -99,18 +99,19 @@ function foam(seed, big) {
   let r = seed * 9301 + 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
   const h = big ? 58 : 40; let o = '', b = '';
   for (let x = -6; x < w + 12;) { const q = (big ? 9 : 7) + rnd() * (big ? 15 : 10); o += `<circle cx="${x.toFixed(1)}" cy="${(h - 4 - rnd() * 5).toFixed(1)}" r="${q.toFixed(1)}"/>`;
-    if (q > 15) b += `<path d="M${(x - q * .55).toFixed(1)} ${(h - 4 - q * .35).toFixed(1)}a${(q * .65).toFixed(1)} ${(q * .65).toFixed(1)} 0 0 1 ${(q * .4).toFixed(1)} -${(q * .33).toFixed(1)}" stroke="#e2cdb2"/>`;
+    if (q > 15) b += `<path d="M${(x - q * .55).toFixed(1)} ${(h - 4 - q * .35).toFixed(1)}a${(q * .65).toFixed(1)} ${(q * .65).toFixed(1)} 0 0 1 ${(q * .4).toFixed(1)} -${(q * .33).toFixed(1)}" stroke="var(--fl1)"/>`;
     x += q * 1.150; }
-  for (let i = 0; i < (big ? 13 : 7) * w / 400; i++) b += `<circle cx="${(rnd() * w).toFixed(1)}" cy="${(5 + rnd() * h * .42).toFixed(1)}" r="${(1.400 + rnd() * 3).toFixed(1)}" stroke="#a97c58" opacity=".8"/>`;
-  return `<svg class="foam" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g fill="#f5ece0"><rect y="${h - 4}" width="${w}" height="5"/>${o}</g><g fill="none" stroke-width="1.300" stroke-linecap="round">${b}</g></svg>`;
+  for (let i = 0; i < (big ? 13 : 7) * w / 400; i++) b += `<circle cx="${(rnd() * w).toFixed(1)}" cy="${(5 + rnd() * h * .42).toFixed(1)}" r="${(1.400 + rnd() * 3).toFixed(1)}" stroke="var(--fl2)" opacity=".8"/>`;
+  return `<svg class="foam" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g fill="var(--milk)"><rect y="${h - 4}" width="${w}" height="5"/>${o}</g><g fill="none" stroke-width="1.300" stroke-linecap="round">${b}</g></svg>`;
 }
 const bubbles = c => `<svg class="${c}" viewBox="0 0 80 46" fill="currentColor" aria-hidden="true"><circle cx="17" cy="32" r="13"/><circle cx="38" cy="26" r="17"/><circle cx="60" cy="33" r="12"/><circle cx="75" cy="38" r="6"/><circle cx="56" cy="11" r="4"/><circle cx="13" cy="12" r="3"/><circle cx="68" cy="16" r="2"/></svg>`;
 const cupBadge = n => `<div class="cup"><svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="26" fill="#e6d3bb"/><circle cx="27" cy="27" r="21.500" fill="#c08648"/><circle cx="27" cy="27" r="18.500" fill="#4a2b1c"/><g fill="#f5ece0"><circle cx="41" cy="12" r="4.500"/><circle cx="46" cy="18" r="3"/><circle cx="35" cy="9" r="2.500"/></g></svg><span class="num">${n ?? '–'}</span></div>`;
 
 /* ---------- nawigacja ---------- */
 let stack = [{v:'home'}];
+const tabs = () => TABS.filter(t => t[0] !== 'cats' || NET.on());
 const cur = () => stack[stack.length - 1];
-const TABS = [['home','home',['Start','Home']],['methods','recipes',['Przepisy','Recipes']],['rate','rate',['Ocena','Rate']],['ranking','ranking',['Ranking','Ranking']],['know','know',['Wiedza','Learn']]];
+const TABS = [['home','home',['Start','Home']],['methods','recipes',['Przepisy','Recipes']],['cats','shelf',['Baza kaw','Library']],['ranking','rate',['Oceny','Ratings']],['know','know',['Wiedza','Learn']]];
 function go(v, p = {}) { cur().y = scrollY; stack.push({v, ...p}); mark(); render(); scrollTo(0, 0); }
 function tab(v) { stack = v === 'home' ? [{v}] : [{v:'home'}, {v}]; mark(); render(); scrollTo(0, 0); }
 function back() {
@@ -126,9 +127,10 @@ window.kawapolBack = back;
 const mark = () => { if (web) history.pushState(null, ''); };
 if (web) { history.scrollRestoration = 'manual'; addEventListener('popstate', () => { const had = $('#layer').firstChild; if (!back()) history.back(); else if (had || $('#layer').firstChild) mark(); }); }
 
+const logoBtn = () => `<button class="word" data-a="tab" data-v="home" aria-label="${T('KAWAPOL, strona startowa', 'KAWAPOL, home')}">KAWAPOL</button>`;
 function head(title, sub, o = {}) {
-  const root = TABS.some(t => t[0] === cur().v);
-  const left = root ? `<span class="word">KAWAPOL</span>` : `<button class="ib" data-a="back" aria-label="${T('Wstecz', 'Back')}">${ic('back')}</button>`;
+  const root = stack.length < 3 && TABS.some(t => t[0] === cur().v);
+  const left = root ? logoBtn() : `<button class="ib" data-a="back" aria-label="${T('Wstecz', 'Back')}">${ic('back')}</button>`;
   const right = cur().v === 'settings' ? '<span></span>' : `<button class="ib" data-a="go" data-v="settings" aria-label="${T('Ustawienia', 'Settings')}">${ic('gear')}</button>`;
   return `<header class="top ${o.big ? 'big' : ''}"><div class="bar">${left}${right}</div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${foam(o.seed || 3, o.big)}</header>`;
 }
@@ -137,8 +139,8 @@ function render() {
   document.body.dataset.v = s.v;
   document.documentElement.lang = db.set.lang;
   document.body.classList.toggle('nonav', full);
-  const active = {method:'methods', recipe:'methods', form:'rate', entry:'ranking', article:'know', water:'home', shelf:'home', bag:'home', blind:'rate', card:'ranking', shared:'ranking', cats:'home', cat:'home', account:'settings', gear:'settings', recedit:'methods'}[s.v] || s.v;
-  $('#nav').innerHTML = TABS.map(([v, i, n]) => `<button data-a="tab" data-v="${v}" ${active === v ? 'aria-current="page"' : ''}><i>${ic(i)}</i>${tr(n)}</button>`).join('');
+  const active = {method:'methods', recipe:'methods', form:'ranking', rate:'ranking', stats:'settings', entry:'ranking', article:'know', water:'home', shelf:'home', bag:'home', blind:'ranking', card:'ranking', shared:'ranking', cat:'cats', account:'settings', gear:'settings', recedit:'methods'}[s.v] || s.v;
+  $('#nav').innerHTML = logoBtn() + tabs().map(([v, i, n]) => `<button data-a="tab" data-v="${v}" ${active === v ? 'aria-current="page"' : ''}><i>${ic(i)}</i>${tr(n)}</button>`).join('');
   $('#view').innerHTML = VIEWS[s.v](s);
   if (s.v === 'brew') tick();
 }
@@ -187,16 +189,17 @@ const entryRow = (e, right, pos) => `<button class="card" data-a="go" data-v="en
 
 const recTabs = () => `<div class="seg rt">${[['coffee', T('Kawa', 'Coffee')], ['tea', T('Herbata', 'Tea')]].map(([k, n]) => `<button data-a="rectab" data-v="${k}" aria-pressed="${recTab === k}">${n}</button>`).join('')}</div>`;
 const recCard = r => `<button class="card" data-a="go" data-v="recipe" data-id="${r.id}"><div class="row"><div class="grow"><div class="ttl">${tr(r.name)}</div><div class="sub">${r.tea ? tr(r.about) : r.by || tr(BASE)}</div><div class="sub num" style="color:var(--ink);margin-top:8px">${recMeta(scaled(r))}</div></div>${chev()}</div></button>`;
+const rateTop = () => `${db.draft ? `<div style="margin-bottom:12px">${draftCard()}</div>` : ''}<button class="btn rtop" data-a="go" data-v="rate">${ic('plus').replace('<svg', '<svg width="20" height="20"')}${T('Oceń kawę', 'Rate a coffee')}</button><h2>Ranking</h2>`;
 const VIEWS = {
   shelf() { return shelfView(); }, bag(s) { return bagView(s); }, bagedit() { return db.bdraft ? bagEditView() : ''; }, blind() { return blindView(); }, card(s) { return cardView(s); }, account() { return accountView(); }, shared(s) { return sharedView(s); }, cats() { return catsView(); }, cat(s) { return catView(s); },
-  gear() { return gearView(); },
+  gear() { return gearView(); }, stats() { return statsView(); },
   recedit() { return db.rdraft ? receditView() : ''; },
   home() {
     const last = [...db.entries].sort(newest).slice(0, 3);
     return head(T('Co dziś parzymy?', 'What are we brewing today?'), '', {big:1, seed:5}) + `<div class="wrap">
     <div class="scroller">${sortedMethods().map(m => `<button class="meth ${missing(m) ? 'off' : ''}" data-a="go" data-v="method" data-id="${m}"><span class="mi">${ic(m)}</span>${tr(METHODS[m])}</button>`).join('')}</div>
-    ${installCard()}${db.draft ? draftCard() : ''}
-    <h2>${T('Moja półka', 'My shelf')}</h2><div class="cards">${bagsOn().slice(0, 2).map(bagRow).join('')}<button class="card" data-a="go" data-v="shelf"><div class="row"><span class="mi">${ic('shelf')}</span><div class="grow"><div class="ttl">${db.shelf.length ? T('Cała półka', 'Whole shelf') : T('Dodaj kawy, które masz w domu', 'Add the coffees you have at home')}</div><div class="sub">${db.shelf.length ? T(`Kaw do wypicia: ${bagsOn().length}`, `Coffees to drink: ${bagsOn().length}`) : T('Dni od palenia i ile gramów zostało', 'Days off roast and grams left')}</div></div>${chev()}</div></button>${NET.on() ? `<button class="card" data-a="go" data-v="cats"><div class="row"><span class="mi">${ic('know')}</span><div class="grow"><div class="ttl">${T('Baza kaw', 'Coffee library')}</div><div class="sub">${T(`Kawy od całej grupy: ${Object.keys(net.cats).length}`, `Coffees from the whole group: ${Object.keys(net.cats).length}`)}</div></div>${chev()}</div></button>` : ''}</div>
+    ${installCard()}${lastBrewAsk()}${db.draft ? draftCard() : ''}
+    <h2>${T('Moja półka', 'My shelf')}</h2><div class="cards">${bagsOn().slice(0, 2).map(bagRow).join('')}<button class="card" data-a="go" data-v="shelf"><div class="row"><span class="mi">${ic('shelf')}</span><div class="grow"><div class="ttl">${db.shelf.length ? T('Cała półka', 'Whole shelf') : T('Dodaj kawy, które masz w domu', 'Add the coffees you have at home')}</div><div class="sub">${db.shelf.length ? T(`Kaw do wypicia: ${bagsOn().length}`, `Coffees to drink: ${bagsOn().length}`) : T('Dni od palenia i ile gramów zostało', 'Days off roast and grams left')}</div></div>${chev()}</div></button></div>
     <h2>${T('Oceń kawę', 'Rate coffee')}</h2>
     <div class="duo tri"><button class="tile dark" data-a="newrate" data-v="single">${ic('other')}<b>${T('Pojedyncza kawa', 'Single coffee')}</b>${bubbles('bub')}</button>
     <button class="tile dark" data-a="newrate" data-v="cupping">${ic('cupping')}<b>Cupping</b>${bubbles('bub')}</button>
@@ -214,7 +217,7 @@ const VIEWS = {
   },
   recipe(s) {
     const r = rec(s.id); if (!r) return '';
-    return head(tr(r.name), r.tea ? tr(METHODS.tea) : `${tr(METHODS[r.m])} · ${r.by || tr(BASE)}`, {seed:15}) + `<div class="wrap two rec"><div class="ca">${tr(r.about) ? `<p class="lead">${tr(r.about)}</p>` : ''}${doseBox(r)}${optBox(r)}</div><div class="cb" id="scaled">${recipeBody(scaled(r))}</div><div class="btns cc">${r.own ? `<button class="btn sec" data-a="delrec" data-id="${r.id}">${T('Usuń', 'Delete')}</button><button class="btn sec" data-a="editrec" data-id="${r.id}">${T('Edytuj', 'Edit')}</button>` : r.tea ? '' : `<button class="btn sec" data-a="copyrec" data-id="${r.id}">${T('Kopiuj i zmień', 'Copy and change')}</button>`}</div></div>
+    return head(tr(r.name), r.tea ? tr(METHODS.tea) : `${tr(METHODS[r.m])} · ${r.by || tr(BASE)}`, {seed:15}) + `<div class="wrap two rec"><div class="ca">${tr(r.about) ? `<p class="lead">${tr(r.about)}</p>` : ''}${lastHint(r)}${doseBox(r)}${optBox(r)}</div><div class="cb" id="scaled">${recipeBody(scaled(r))}</div><div class="btns cc">${r.own ? `<button class="btn sec" data-a="delrec" data-id="${r.id}">${T('Usuń', 'Delete')}</button><button class="btn sec" data-a="editrec" data-id="${r.id}">${T('Edytuj', 'Edit')}</button>` : r.tea ? '' : `<button class="btn sec" data-a="copyrec" data-id="${r.id}">${T('Kopiuj i zmień', 'Copy and change')}</button>`}</div></div>
     <div class="sticky" style="bottom:calc(64px + var(--bb))"><button class="btn" data-a="startbrew" data-id="${r.id}">Start</button></div>`;
   },
   brew() { return brewView(); },
@@ -226,8 +229,8 @@ const VIEWS = {
   form() { return formView(); },
   ranking() {
     const all = rkMode === 'all' && NET.on(), L = rkSrc();
-    if (!L.length) return head('Ranking', '', {seed:27}) + `<div class="wrap">${rkSwitch()}<div class="empty">${ic('cupping')}<h2>${T('Jeszcze pusto', 'Nothing here yet')}</h2><p>${all ? T('Nikt nie ma jeszcze widocznych ocen.', 'Nobody has visible ratings yet.') : T('Oceń pierwszą kawę, a pojawi się tutaj.', 'Rate your first coffee and it will show up here.')}</p><button class="btn" data-a="tab" data-v="rate">${T('Oceń kawę', 'Rate a coffee')}</button></div></div>`;
-    return head('Ranking', T(`Ocen: ${L.length}`, `Ratings: ${L.length}`), {seed:27}) + `<div class="wrap">${rkSwitch()}${fltBox()}<div class="sort"><select class="i" data-sort aria-label="${T('Sortuj według', 'Sort by')}">${sortOpts()}</select><button class="ib" data-a="dir" aria-label="${rk.asc ? T('Rosnąco, zmień', 'Ascending, change') : T('Malejąco, zmień', 'Descending, change')}">${ic(rk.asc ? 'asc' : 'desc')}</button></div><div class="cards" id="rl">${rankList()}</div></div>`;
+    if (!L.length) return head(T('Oceny', 'Ratings'), '', {seed:27}) + `<div class="wrap">${rateTop()}${rkSwitch()}<div class="empty">${ic('cupping')}<h2>${T('Jeszcze pusto', 'Nothing here yet')}</h2><p>${all ? T('Nikt nie ma jeszcze widocznych ocen.', 'Nobody has visible ratings yet.') : T('Oceń pierwszą kawę, a pojawi się tutaj.', 'Rate your first coffee and it will show up here.')}</p></div></div>`;
+    return head(T('Oceny', 'Ratings'), T(`Ocen: ${L.length}`, `Ratings: ${L.length}`), {seed:27}) + `<div class="wrap">${rateTop()}${rkSwitch()}${fltBox()}<div class="sort"><select class="i" data-sort aria-label="${T('Sortuj według', 'Sort by')}">${sortOpts()}</select><button class="ib" data-a="dir" aria-label="${rk.asc ? T('Rosnąco, zmień', 'Ascending, change') : T('Malejąco, zmień', 'Descending, change')}">${ic(rk.asc ? 'asc' : 'desc')}</button></div><div class="cards" id="rl">${rankList()}</div></div>`;
   },
   entry(s) {
     const e = db.entries.find(x => x.id === s.id); if (!e) return '';
@@ -263,7 +266,9 @@ const VIEWS = {
     const f = (n, h) => `<div class="f"><span>${n}</span>${h}</div>`;
     return head(T('Ustawienia', 'Settings'), '', {seed:45}) + `<div class="wrap fields">
     ${f(T('Język', 'Language'), seg('lang', [['pl','Polski'],['en','English']]))}
+    ${f(T('Wygląd', 'Appearance'), `<div class="seg">${[['light', T('Jasny', 'Light')], ['dark', T('Ciemny', 'Dark')], ['auto', wide.matches ? T('Jak w systemie', 'Same as system') : T('Jak w telefonie', 'Same as phone')]].map(([v, n]) => `<button data-a="theme" data-v="${v}" aria-pressed="${TH.mode === v}">${n}</button>`).join('')}</div>`)}
     ${accCard()}
+    <button class="card" data-a="go" data-v="stats"><div class="row"><span class="mi">${ic('ranking')}</span><div class="grow"><div class="ttl">${T('Moje statystyki', 'My statistics')}</div><div class="sub">${T('Wypite z KAWAPOL: ile, za ile i najlepsze kawy', 'Brewed with KAWAPOL: how much, what it cost and the best coffees')}</div></div>${chev()}</div></button>
     <button class="card" data-a="go" data-v="gear"><div class="row"><span class="mi">${ic('grinder')}</span><div class="grow"><div class="ttl">${T('Mój sprzęt', 'My equipment')}</div><div class="sub">${T('Młynki, zaparzacze, ekspres i spieniacz', 'Grinders, brewers, machine and frother')}</div></div>${chev()}</div></button>
     <h2>${T('Jednostki', 'Units')}</h2>
     ${f(T('Waga kawy', 'Coffee weight'), seg('dose', [['g','g'],['oz','oz']]))}
@@ -271,13 +276,13 @@ const VIEWS = {
     ${f(T('Temperatura', 'Temperature'), seg('temp', [['C','°C'],['F','°F']]))}
     ${f(T('Waluta nowych ocen', 'Currency for new ratings'), seg('cur', [['zł','zł'],['€','€'],['$','$'],['£','£']]))}
     <h2>${T('Parzenie', 'Brewing')}</h2>
-    ${f(T('Dźwięk przy zmianie etapu', 'Sound on step change'), seg('sound', on))}
+    ${f(T('Dźwięk przy parzeniu', 'Brewing sounds'), seg('sound', [['off', T('Wyłączony', 'Off')], ['tap', T('Sam trzask', 'Click only')], ['all', T('Trzask i woda', 'Click and water')]]))}
     ${f(T('Wibracja przy zmianie etapu', 'Vibration on step change'), seg('vibe', on))}
     ${window.KAWAPOL_PREVIEW ? '' : `<h2>${T('Twoje dane', 'Your data')}</h2>
     <p class="sub">${NET.on() ? T('Dane są na Twoim koncie i na tym urządzeniu. Kopia to dodatkowe zabezpieczenie.', 'Your data is in your account and on this device. A backup is an extra safeguard.') : T('Oceny są zapisane tylko na tym urządzeniu. Kopia pozwoli przenieść je na inny telefon lub komputer.', 'Ratings are stored only on this device. A backup lets you move them to another phone or computer.')}</p>
     <div class="btns" style="margin-top:12px"><button class="btn sec" data-a="export">${T('Zapisz kopię', 'Save backup')}</button><button class="btn sec" data-a="import">${T('Wczytaj kopię', 'Load backup')}</button></div>
     <input type="file" id="imp" accept="application/json,.json" hidden>`}
-    <p class="sub" style="text-align:center;padding-top:14px">KAWAPOL 1.8</p></div>`;
+    <p class="sub" style="text-align:center;padding-top:14px">KAWAPOL 1.9</p></div>`;
   }
 };
 function recipeBody(r) {
@@ -414,29 +419,31 @@ let wheelCtx = null, tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400); }
 
 /* ---------- parzenie: czas liczony z zegara, więc nie gubi się po wygaszeniu ekranu ---------- */
-let brew = null, timer = null, ac = null;
-function startBrew(id) { brew = {r:scaled(rec(id)), i:-1, t0:0, st:0, pausedAt:0, done:false, tickS:-1}; go('brew'); awake(true); }
-function endBrew() { clearInterval(timer); timer = null; brew = null; awake(false); }
+let brew = null, timer = null;
+function startBrew(id) { brew = {r:scaled(rec(id)), i:-1, t0:0, st:0, pausedAt:0, done:false, tickS:-1, dur:[]}; go('brew'); awake(true); }
+function endBrew() { SND.hush(); clearInterval(timer); timer = null; brew = null; awake(false); }
 const awake = on => { try { if (native) native.keepAwake(on); else if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (brew) brew.lock = l; else l.release(); }).catch(() => {}); } catch (e) {} };
 function beep(kind) {
+  SND.hush();
   if (db.set.vibe && kind !== 'tick') try { native ? native.vibrate(kind === 'end' ? 400 : 160) : navigator.vibrate && navigator.vibrate(160); } catch (e) {}
-  if (!db.set.sound) return;
-  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-    (kind === 'tick' ? [[520, 0, .06, .1]] : kind === 'end' ? [[523, 0, .2, .25], [659, .18, .2, .25], [784, .36, .4, .25]] : [[659, 0, .16, .25], [880, .14, .26, .25]]).forEach(([f, at, len, vol]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.frequency.value = f; o.connect(g).connect(ac.destination); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + len); o.start(t); o.stop(t + len + .02); }); } catch (e) {}
+  if (db.set.sound === 'off') return;
+  try {
+    if (kind !== 'end') { SND.play('ziarno', kind === 'tick' ? .3 : 1); if (kind === 'step' && brew && brew.i >= 0 && !brew.done && isWater(brew.r, brew.i)) SND.pour(brew.r.s[brew.i]); return; }
+    const ac = SND.ctx(); [[523, 0, .2, .25], [659, .18, .2, .25], [784, .36, .4, .25]].forEach(([f, at, len, vol]) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.frequency.value = f; o.connect(g).connect(ac.destination); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + len); o.start(t); o.stop(t + len + .02); }); } catch (e) {}
 }
 const clockNow = () => brew.pausedAt || Date.now();
-function begin() { const n = Date.now(); Object.assign(brew, {i:0, t0:n, st:n, pausedAt:0}); beep('step'); clearInterval(timer); timer = setInterval(tick, 200); render(); scrollTo(0, 0); }
+function begin() { const n = Date.now(); Object.assign(brew, {i:0, t0:n, st:n, pausedAt:0, dur:[]}); beep('step'); clearInterval(timer); timer = setInterval(tick, 200); render(); scrollTo(0, 0); }
 function step(d) {
-  if (brew.done) return; const n = clockNow();
+  if (brew.done) return; const n = clockNow(); if (d > 0) brew.dur[brew.i] = (n - brew.st) / 1000;
   if (d > 0 && brew.i >= brew.r.s.length - 1) return finish();
   brew.i = Math.max(0, brew.i + d); brew.st = n; brew.tickS = -1; beep('step'); render();
 }
-function finish() { brew.total = (clockNow() - brew.t0) / 1000; brew.done = true; useBag(); clearInterval(timer); timer = null; awake(false); beep('end'); render(); scrollTo(0, 0); }
-function togglePause() { const n = Date.now(); if (brew.pausedAt) { const p = n - brew.pausedAt; brew.t0 += p; brew.st += p; brew.pausedAt = 0; } else brew.pausedAt = n; render(); }
+function finish() { brew.total = (clockNow() - brew.t0) / 1000; brew.done = true; useBag(); logBrew(); clearInterval(timer); timer = null; awake(false); beep('end'); render(); scrollTo(0, 0); }
+function togglePause() { const n = Date.now(); if (brew.pausedAt) { const p = n - brew.pausedAt; brew.t0 += p; brew.st += p; brew.pausedAt = 0; } else { brew.pausedAt = n; SND.hush(); } render(); }
 function tick() {
   if (!brew || brew.i < 0 || brew.done || cur().v !== 'brew') return;
   const n = clockNow(); let s = brew.r.s[brew.i], moved = false;
-  while (s.sec && n - brew.st >= s.sec * 1000) { brew.st += s.sec * 1000; if (brew.i >= brew.r.s.length - 1) { return finish(); } brew.i++; s = brew.r.s[brew.i]; moved = true; brew.tickS = -1; }
+  while (s.sec && n - brew.st >= s.sec * 1000) { brew.st += s.sec * 1000; brew.dur[brew.i] = s.sec; if (brew.i >= brew.r.s.length - 1) { return finish(); } brew.i++; s = brew.r.s[brew.i]; moved = true; brew.tickS = -1; }
   if (moved) { beep('step'); return render(); }
   const el = (n - brew.st) / 1000, left = s.sec ? s.sec - el : null;
   $('#clock').textContent = mmss((n - brew.t0) / 1000);
@@ -454,15 +461,15 @@ const prepBody = r => `<p class="sub num">${recMeta(r)}</p>${r.tea ? '' : `<p cl
 function brewView() {
   const r = brew.r, s = r.s[brew.i], nx = r.s[brew.i + 1];
   const bar = `<div class="bar"><button class="ib" data-a="back" aria-label="${T('Zamknij', 'Close')}">${ic('x')}</button><b>${r.tea ? '' : tr(METHODS[r.m]) + ', '}${tr(r.name)}</b><span class="ib"></span></div>`;
-  if (brew.i < 0) return `<div class="brew">${bar}<div style="flex:1"><h1 style="font-size:25px;margin:14px 0 14px">${T('Przygotowanie', 'Preparation')}</h1>${doseBox(rec(r.id))}${optBox(rec(r.id))}<div id="scaled" style="margin-top:14px">${prepBody(r)}</div></div><button class="btn" style="position:sticky;bottom:calc(16px + var(--bb));flex:none" data-a="begin">${T('Włącz stoper', 'Start the timer')}</button></div>`;
-  if (brew.done) return `<div class="brew">${bar}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center"><div class="glass" style="height:240px;flex:none">${scenePic(r, 0, true)}</div><h1 style="font-size:28px;margin-top:22px">${T('Smacznego!', 'Enjoy!')}</h1><p class="sub num">${T('Całkowity czas', 'Total time')}: ${mmss(brew.total)}</p></div>${usedBox()}<div class="stack">${r.m === 'cupping' || r.tea ? '' : `<button class="btn" data-a="ratebrew">${T('Oceń tę kawę', 'Rate this coffee')}</button>`}<button class="btn sec" data-a="donebrew">${T('Zakończ', 'Finish')}</button></div></div>`;
+  if (brew.i < 0) return `<div class="brew">${bar}<div style="flex:1"><h1 style="font-size:25px;margin:14px 0 14px">${T('Przygotowanie', 'Preparation')}</h1>${lastHint(rec(r.id))}${doseBox(rec(r.id))}${optBox(rec(r.id))}<div id="scaled" style="margin-top:14px">${prepBody(r)}</div></div><button class="btn" style="position:sticky;bottom:calc(16px + var(--bb));flex:none" data-a="begin">${T('Włącz stoper', 'Start the timer')}</button></div>`;
+  if (brew.done) return `<div class="brew done">${bar}<div style="text-align:center"><div class="glass">${scenePic(r, 0, true)}</div><h1 style="font-size:28px;margin-top:10px">${T('Smacznego!', 'Enjoy!')}</h1><p class="sub num">${T('Całkowity czas', 'Total time')}: ${mmss(brew.total)}</p></div><div class="stack" style="margin:16px 0 18px">${usedBox()}${brew.log ? tasteBox(brew.log) : ''}</div><div class="stack" style="margin-top:auto">${r.m === 'cupping' || r.tea ? '' : `<button class="btn" data-a="ratebrew">${T('Oceń tę kawę', 'Rate this coffee')}</button>`}<button class="btn sec" data-a="donebrew">${T('Zakończ', 'Finish')}</button>${brew.log && !r.tea ? `<button class="add" style="align-self:center;display:flex;margin:4px auto 0" data-a="nocount">${T('To była tylko próba, nie licz', 'Just a test, do not count it')}</button>` : ''}</div></div>`;
   return `<div class="brew">${bar}<div class="prog" role="img" aria-label="${T('Etap', 'Step')} ${brew.i + 1} / ${r.s.length}">${r.s.map((x, i) => `<i class="${i < brew.i ? 'd' : i === brew.i ? 'c' : ''}"></i>`).join('')}</div><div class="clock ${brew.pausedAt ? 'paused' : ''}" id="clock">0:00</div><div class="glass">${scenePic(r, brew.i)}</div><div class="now"><h2 aria-live="assertive" class="${tr(s.x).length > 80 ? 'long' : ''}">${tr(s.x)}</h2><div class="left" id="left"></div>${stepHint(brew.r, brew.i) ? `<p class="hint">${stepHint(brew.r, brew.i)}</p>` : ''}</div><p class="next">${nx ? T('Potem: ', 'Next: ') + tr(nx.x) : T('To ostatni etap', 'This is the last step')}</p>
   <div class="ctl"><button class="ib" data-a="step" data-v="-1" ${brew.i ? '' : 'disabled'} aria-label="${T('Poprzedni etap', 'Previous step')}">${ic('prev')}</button><button class="ib" data-a="pause" aria-label="${brew.pausedAt ? T('Wznów', 'Resume') : T('Pauza', 'Pause')}">${ic(brew.pausedAt ? 'play' : 'pause')}</button><button class="btn" data-a="step" data-v="1">${nx ? T('Następny etap', 'Next step') : T('Gotowe', 'Done')}</button></div></div>`;
 }
 
 /* ---------- kopia zapasowa ---------- */
 function exportData() {
-  const json = JSON.stringify({app:'kawapol', v:1, saved:new Date().toISOString(), entries:db.entries, set:db.set, last:db.last, doses:db.doses, waters:db.waters, wc:db.wc, gear:db.gear, opt:db.opt, recipes:db.recipes, shelf:db.shelf, mixes:db.mixes, grinds:db.grinds, ...(native ? {} : {photos:Object.fromEntries([...PH.used()].filter(k => PH.mem[k]).map(k => [k, PH.mem[k].split(',')[1]]))})}), name = `kawapol-${nowLocal().slice(0, 10)}.json`;
+  const json = JSON.stringify({app:'kawapol', v:1, saved:new Date().toISOString(), entries:db.entries, set:db.set, last:db.last, doses:db.doses, waters:db.waters, wc:db.wc, gear:db.gear, opt:db.opt, recipes:db.recipes, shelf:db.shelf, mixes:db.mixes, grinds:db.grinds, log:db.log, since:db.since, ...(native ? {} : {photos:Object.fromEntries([...PH.used()].filter(k => PH.mem[k]).map(k => [k, PH.mem[k].split(',')[1]]))})}), name = `kawapol-${nowLocal().slice(0, 10)}.json`;
   if (native) return native.exportFile(name, json, JSON.stringify([...PH.used()]));
   const file = new File([json], name, {type:'application/json'});
   if (isIOS() && navigator.canShare && navigator.canShare({files:[file]})) return navigator.share({files:[file]}).catch(() => {});
@@ -480,13 +487,14 @@ async function importData(file) {
     db.shelf = db.shelf.concat(bags);
     if (Array.isArray(d.mixes)) { const h = new Set(db.mixes.map(m => m.name)); d.mixes.filter(m => m && m.name && !h.has(m.name)).forEach(m => db.mixes.push({id:'m' + uid(), name:S(m.name, 60), mg:num0(m.mg), ca:num0(m.ca), kh:num0(m.kh)})); }
     if (Array.isArray(d.grinds)) d.grinds.filter(g => g && g.v && !db.grinds.some(x => x.g === g.g && x.r === g.r && x.b === g.b)).slice(0, 300).forEach(g => db.grinds.push({g:S(g.g, 60), r:S(g.r, 40), b:S(g.b, 40), v:S(g.v, 40), n:S(g.n), ts:num0(g.ts) || 0}));
+    if (Array.isArray(d.log)) { const h = new Set(db.log.map(l => l.id)); d.log.filter(l => l && typeof l.id === 'string' && !h.has(l.id.replace(/\W/g, '')) && /^\d{4}-\d\d-\d\d$/.test(l.date)).slice(0, 20000).forEach(l => db.log.push(cleanLog(l))); if (/^\d{4}-\d\d-\d\d$/.test(d.since || '') && d.since < db.since) db.since = d.since; }
     for (const e of [...add, ...bags]) if (e.photo) for (const k of [e.photo, e.photo + '_t']) { const b = d.photos[k]; if (typeof b === 'string' && /^[A-Za-z0-9+/=]+$/.test(b)) PH.put(k, b); }
     db.entries = db.entries.concat(add);
     if (Array.isArray(d.recipes)) { const have = new Set(db.recipes.map(r => r.id)), n = x => typeof x === 'number' && x > 0 ? x : null, st = x => String(x ?? '').slice(0, 2000);
       d.recipes.filter(r => r && typeof r.id === 'string' && !have.has(r.id) && METHODS[r.m] && n(r.c) && n(r.w) && Array.isArray(r.s)).forEach(r => db.recipes.push({id:r.id.replace(/\W/g, ''), m:r.m, drink:DRINKS[r.drink] ? r.drink : null, out:!!r.out, name:st(r.name), c:r.c, w:r.w, milk:n(r.milk), temp:n(r.temp), gl:[0, 1, 2, 3, 4].includes(r.gl) ? r.gl : null, grind:st(r.grind), prep:st(r.prep), notes:st(r.notes), s:r.s.map(x => ({x:st(x && x.x), to:n(x && x.to), sec:n(x && x.sec), auto:!!(x && x.auto), ly:['e', 'mf', 'all'].includes(x && x.ly) ? x.ly : undefined, sc:x && SCENES[r.m] && Object.hasOwn(SCENES[r.m], x.sc) ? x.sc : undefined}))})); }
     if (d.gear && !anyGear() && !grinders().length) db.gear = {own:Object.fromEntries([...GEAR, 'prismo', 'frother', 'chasen', 'sitko'].map(k => [k, !!(d.gear.own || {})[k]])), grinders:(Array.isArray(d.gear.grinders) ? d.gear.grinders : []).map(g => ({id:uid(), name:String(g && g.name || '').slice(0, 60)})), def:null, steam:!!d.gear.steam, flow:!!d.gear.flow};
     if (Array.isArray(d.waters)) { const have = new Set(waters().map(w => w.id)); d.waters.filter(w => w && typeof w.id === 'string' && !have.has(w.id)).forEach(w => db.waters.push({id:w.id.replace(/\W/g, ''), name:String(w.name || '').slice(0, 60), mg:num0(w.mg), ca:num0(w.ca), kh:num0(w.kh)})); }
-    if (d.set && typeof d.set === 'object') { const OK = {lang:['pl', 'en'], dose:['g', 'oz'], water:['g', 'ml', 'floz'], temp:['C', 'F'], cur:['zł', '€', '$', '£'], sound:[true, false], vibe:[true, false]}; for (const k in OK) if (OK[k].includes(d.set[k])) db.set[k] = d.set[k]; }
+    if (d.set && typeof d.set === 'object') { fixSet(d.set); const OK = {lang:['pl', 'en'], dose:['g', 'oz'], water:['g', 'ml', 'floz'], temp:['C', 'F'], cur:['zł', '€', '$', '£'], sound:['all', 'tap', 'off'], vibe:[true, false]}; for (const k in OK) if (OK[k].includes(d.set[k])) db.set[k] = d.set[k]; }
     const ok2 = save(); render(); if (NET.on()) NET.touch();
     toast(ok2 ? T(`Dodano: ${plRat(add.length)}, kawy na półkę: ${bags.length}`, `Added: ${plRat(add.length)}, shelf coffees: ${bags.length}`) : T('Nie udało się zapisać', 'Could not save'));
   } catch (e) { toast(T('To nie jest kopia z KAWAPOL', 'This is not a KAWAPOL backup')); }
@@ -645,7 +653,7 @@ const ACT = {
   saverate:saveRating, edit:d => editEntry(d.id),
   del(d) { confirmBox(T('Usunąć tę ocenę?', 'Delete this rating?'), T('Tego nie da się cofnąć.', 'This cannot be undone.'), T('Usuń', 'Delete'), () => { db.entries = db.entries.filter(e => e.id !== d.id); save(); PH.gc(); pop(); toast(T('Usunięto', 'Deleted')); }); },
   dir() { rk.asc = !rk.asc; render(); },
-  set(d) { db.set[d.k] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; save(); const y = scrollY; render(); scrollTo(0, y); },
+  set(d) { db.set[d.k] = d.v === 'true' ? true : d.v === 'false' ? false : d.v; if (d.k === 'sound' && d.v !== 'off') { beep('step'); SND.hush(); if (d.v === 'all') try { SND.pour({}); } catch (e) {} } save(); const y = scrollY; render(); scrollTo(0, y); },
   wset(d) { wcSet(d.k, d.v === 'true' ? true : d.v === 'false' ? false : d.v); waterRedraw(); },
   wpick(d) { wc().water = d.id; waterRedraw(); },
   wadd() { const w = {id:uid(), name:'', mg:null, ca:null, kh:null}; waters().push(w); wc().water = w.id; waterRedraw(); const n = $('[data-wi="w.name"]'); if (n) n.focus({preventScroll:true}); },
@@ -684,4 +692,4 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
 const baseH = {w:0, h:0};
 addEventListener('resize', () => { if (innerWidth !== baseH.w) { baseH.w = innerWidth; baseH.h = 0; } baseH.h = Math.max(baseH.h, innerHeight); document.body.classList.toggle('kb', innerHeight < baseH.h - 150 && !!document.activeElement.closest('input,textarea')); });
 baseH.w = innerWidth; baseH.h = innerHeight;
-load(); NET.start(); PH.ready = PH.init(); render(); inviteFromUrl(); wide.addEventListener('change', () => { const y = scrollY; render(); scrollTo(0, y); }); if (web) webInit();
+TH.load(); load(); if (!db.since) { db.since = today(); save(); } NET.start(); PH.ready = PH.init(); render(); inviteFromUrl(); wide.addEventListener('change', () => { const y = scrollY; render(); scrollTo(0, y); }); if (web) webInit();
